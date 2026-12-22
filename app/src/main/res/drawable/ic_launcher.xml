@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bright sky-cream rounded square badge -->
+    <path
+        android:fillColor="#FFF3D1"
+        android:pathData="M24,6 h60 a18,18 0 0 1 18,18 v60 a18,18 0 0 1 -18,18 h-60 a18,18 0 0 1 -18,-18 v-60 a18,18 0 0 1 18,-18 z" />
+    <!-- Rainbow arcs -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF5C8D"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M22,64 A32,32 0 0 1 86,64" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFC93C"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M30,64 A24,24 0 0 1 78,64" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#1EC6B6"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M38,64 A16,16 0 0 1 70,64" />
+    <!-- Paintbrush body -->
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M34,82 L70,34 L79,41 L43,89 Z" />
+    <!-- Paint ferrule -->
+    <path
+        android:fillColor="#F5F3FF"
+        android:pathData="M68,36 L77,43 L73,48 L64,41 Z" />
+    <!-- Paintbrush tip with pink paint -->
+    <path
+        android:fillColor="#FF5C8D"
+        android:pathData="M71,32 C76,22 86,21 85,29 C84,35 79,38 77,41 Z" />
+    <!-- Little sparkle star -->
+    <path
+        android:fillColor="#FFC93C"
+        android:pathData="M28,28 L31,34 L37,37 L31,40 L28,46 L25,40 L19,37 L25,34 Z" />
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M84,68 m-5,0 a5,5 0 1 0 10,0 a5,5 0 1 0 -10,0" />
+    <path
+        android:fillColor="#1EC6B6"
+        android:pathData="M26,76 m-4,0 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0" />
+</vector>
