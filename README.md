@@ -52,3 +52,12 @@ adb install -r build/DoodleSplash-debug.apk
 
 ### Open in Android Studio
 Open the `/home/antigravity/DoodleSplash` directory in Android Studio (`build.gradle` and `settings.gradle` are included with zero third-party dependencies).
+
+## Automated Releases (GitHub Actions)
+Pushing to `main` (or manually running the workflow) triggers `.github/workflows/android-release.yml`, which:
+1. Sets up JDK 21 and Android SDK API 35 / Build Tools 35.0.0.
+2. Runs `./build_apk.sh` to build, align, and sign the APK.
+3. Uploads the APK as a workflow artifact (30-day retention).
+4. Publishes a new GitHub Release tagged `v<versionName>-build.<run_number>` with the APK and its SHA-256 checksum attached.
+
+> **Optional consistent signing:** Add a `KEYSTORE_BASE64` repository secret (base64-encoded `debug.keystore` using password `android` and alias `androiddebugkey`) so new releases can install directly over previous releases without signature conflicts.
