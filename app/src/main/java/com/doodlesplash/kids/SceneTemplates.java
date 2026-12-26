@@ -16,9 +16,10 @@ import java.util.List;
  * challenges with checkpoint points for progress tracking.
  */
 public final class SceneTemplates {
-    public static final int COLORING_COUNT = 6;
+    public static final int COLORING_COUNT = 12;
     public static final String[] COLORING_NAMES = {
-            "Rocket", "Dino", "House", "Fish", "Cat", "Butterfly"
+            "Rocket", "Dino", "House", "Fish", "Cat", "Butterfly",
+            "Robot", "Cupcake", "Sailboat", "Ice Cream", "Teddy Bear", "Diya Lamp"
     };
 
     public static final int TRACE_COUNT = TraceCatalog.TOTAL_COUNT;
@@ -274,7 +275,7 @@ public final class SceneTemplates {
                 canvas.drawCircle(0, s * 0.68f, s * 0.10f, p);
                 break;
             }
-            default: { // Garden Butterfly
+            case 5: { // Garden Butterfly
                 // Upper wings
                 canvas.drawOval(new RectF(-s * 0.96f, -s * 0.72f, -s * 0.08f, s * 0.08f), p);
                 canvas.drawOval(new RectF(s * 0.08f, -s * 0.72f, s * 0.96f, s * 0.08f), p);
@@ -295,6 +296,217 @@ public final class SceneTemplates {
                 canvas.drawLine(s * 0.06f, -s * 0.70f, s * 0.26f, -s * 0.96f, p);
                 canvas.drawCircle(-s * 0.26f, -s * 0.96f, s * 0.06f, p);
                 canvas.drawCircle(s * 0.26f, -s * 0.96f, s * 0.06f, p);
+                break;
+            }
+            case 6: { // Happy Robot
+                // Antenna
+                canvas.drawLine(0, -s * 0.72f, 0, -s * 0.90f, p);
+                canvas.drawCircle(0, -s * 0.94f, s * 0.08f, p);
+                // Head
+                canvas.drawRoundRect(-s * 0.44f, -s * 0.72f, s * 0.44f, -s * 0.20f,
+                        s * 0.10f, s * 0.10f, p);
+                // Ears
+                canvas.drawRect(-s * 0.56f, -s * 0.56f, -s * 0.44f, -s * 0.36f, p);
+                canvas.drawRect(s * 0.44f, -s * 0.56f, s * 0.56f, -s * 0.36f, p);
+                // Eyes & grin
+                canvas.drawCircle(-s * 0.18f, -s * 0.50f, s * 0.10f, p);
+                canvas.drawCircle(s * 0.18f, -s * 0.50f, s * 0.10f, p);
+                canvas.drawRoundRect(-s * 0.20f, -s * 0.36f, s * 0.20f, -s * 0.26f,
+                        s * 0.04f, s * 0.04f, p);
+                // Neck & Body
+                canvas.drawRect(-s * 0.12f, -s * 0.20f, s * 0.12f, -s * 0.10f, p);
+                canvas.drawRoundRect(-s * 0.50f, -s * 0.10f, s * 0.50f, s * 0.58f,
+                        s * 0.10f, s * 0.10f, p);
+                // Chest panel & buttons
+                canvas.drawRect(-s * 0.32f, s * 0.04f, s * 0.32f, s * 0.38f, p);
+                canvas.drawCircle(-s * 0.14f, s * 0.20f, s * 0.08f, p);
+                canvas.drawCircle(s * 0.14f, s * 0.20f, s * 0.08f, p);
+                // Arms
+                canvas.drawRoundRect(-s * 0.78f, 0, -s * 0.50f, s * 0.42f, s * 0.08f, s * 0.08f, p);
+                canvas.drawRoundRect(s * 0.50f, 0, s * 0.78f, s * 0.42f, s * 0.08f, s * 0.08f, p);
+                // Legs & Feet
+                canvas.drawRect(-s * 0.34f, s * 0.58f, -s * 0.12f, s * 0.88f, p);
+                canvas.drawRect(s * 0.12f, s * 0.58f, s * 0.34f, s * 0.88f, p);
+                canvas.drawRoundRect(-s * 0.44f, s * 0.80f, -s * 0.08f, s * 0.94f, s * 0.06f, s * 0.06f, p);
+                canvas.drawRoundRect(s * 0.08f, s * 0.80f, s * 0.44f, s * 0.94f, s * 0.06f, s * 0.06f, p);
+                break;
+            }
+            case 7: { // Yummy Cupcake
+                // Cherry
+                canvas.drawCircle(0, -s * 0.78f, s * 0.14f, p);
+                canvas.drawArc(new RectF(0, -s * 1.02f, s * 0.30f, -s * 0.76f), 170, 90, false, p);
+                // Top swirl frosting
+                canvas.drawOval(new RectF(-s * 0.40f, -s * 0.66f, s * 0.40f, -s * 0.24f), p);
+                // Main frosting cloud
+                Path frost = new Path();
+                frost.moveTo(-s * 0.74f, s * 0.06f);
+                frost.cubicTo(-s * 0.82f, -s * 0.48f, s * 0.82f, -s * 0.48f, s * 0.74f, s * 0.06f);
+                frost.cubicTo(s * 0.56f, s * 0.22f, s * 0.34f, s * 0.22f, s * 0.22f, s * 0.08f);
+                frost.cubicTo(s * 0.08f, s * 0.22f, -s * 0.08f, s * 0.22f, -s * 0.22f, s * 0.08f);
+                frost.cubicTo(-s * 0.34f, s * 0.22f, -s * 0.56f, s * 0.22f, -s * 0.74f, s * 0.06f);
+                frost.close();
+                canvas.drawPath(frost, p);
+                // Sprinkles
+                canvas.drawCircle(-s * 0.34f, -s * 0.16f, s * 0.05f, p);
+                canvas.drawCircle(0, -s * 0.22f, s * 0.05f, p);
+                canvas.drawCircle(s * 0.34f, -s * 0.14f, s * 0.05f, p);
+                canvas.drawCircle(-s * 0.16f, -s * 0.46f, s * 0.045f, p);
+                canvas.drawCircle(s * 0.18f, -s * 0.42f, s * 0.045f, p);
+                // Cup wrapper
+                Path cup = new Path();
+                cup.moveTo(-s * 0.64f, s * 0.12f);
+                cup.lineTo(-s * 0.44f, s * 0.86f);
+                cup.lineTo(s * 0.44f, s * 0.86f);
+                cup.lineTo(s * 0.64f, s * 0.12f);
+                cup.close();
+                canvas.drawPath(cup, p);
+                // Pleats
+                canvas.drawLine(-s * 0.34f, s * 0.18f, -s * 0.22f, s * 0.86f, p);
+                canvas.drawLine(0, s * 0.18f, 0, s * 0.86f, p);
+                canvas.drawLine(s * 0.34f, s * 0.18f, s * 0.22f, s * 0.86f, p);
+                break;
+            }
+            case 8: { // Sailboat
+                // Sun
+                canvas.drawCircle(-s * 0.68f, -s * 0.68f, s * 0.20f, p);
+                // Cloud
+                canvas.drawCircle(s * 0.56f, -s * 0.68f, s * 0.16f, p);
+                canvas.drawCircle(s * 0.74f, -s * 0.62f, s * 0.13f, p);
+                // Mast
+                canvas.drawLine(0, -s * 0.78f, 0, s * 0.26f, p);
+                // Flag
+                Path flag = new Path();
+                flag.moveTo(0, -s * 0.78f);
+                flag.lineTo(s * 0.30f, -s * 0.66f);
+                flag.lineTo(0, -s * 0.54f);
+                flag.close();
+                canvas.drawPath(flag, p);
+                // Big left sail
+                Path sailL = new Path();
+                sailL.moveTo(-s * 0.04f, -s * 0.64f);
+                sailL.lineTo(-s * 0.68f, s * 0.20f);
+                sailL.lineTo(-s * 0.04f, s * 0.20f);
+                sailL.close();
+                canvas.drawPath(sailL, p);
+                // Right sail
+                Path sailR = new Path();
+                sailR.moveTo(s * 0.04f, -s * 0.48f);
+                sailR.lineTo(s * 0.62f, s * 0.20f);
+                sailR.lineTo(s * 0.04f, s * 0.20f);
+                sailR.close();
+                canvas.drawPath(sailR, p);
+                // Hull
+                Path hull = new Path();
+                hull.moveTo(-s * 0.84f, s * 0.28f);
+                hull.lineTo(s * 0.84f, s * 0.28f);
+                hull.lineTo(s * 0.58f, s * 0.68f);
+                hull.lineTo(-s * 0.58f, s * 0.68f);
+                hull.close();
+                canvas.drawPath(hull, p);
+                // Portholes
+                canvas.drawCircle(-s * 0.28f, s * 0.48f, s * 0.09f, p);
+                canvas.drawCircle(0, s * 0.48f, s * 0.09f, p);
+                canvas.drawCircle(s * 0.28f, s * 0.48f, s * 0.09f, p);
+                // Waves
+                Path waves = new Path();
+                waves.moveTo(-s * 1.02f, s * 0.78f);
+                waves.cubicTo(-s * 0.68f, s * 0.64f, -s * 0.34f, s * 0.90f, 0, s * 0.76f);
+                waves.cubicTo(s * 0.34f, s * 0.64f, s * 0.68f, s * 0.90f, s * 1.02f, s * 0.76f);
+                canvas.drawPath(waves, p);
+                break;
+            }
+            case 9: { // Ice Cream Cone
+                // Cherry
+                canvas.drawCircle(0, -s * 0.84f, s * 0.13f, p);
+                // Top scoop
+                canvas.drawCircle(0, -s * 0.46f, s * 0.34f, p);
+                // Bottom scoop
+                canvas.drawCircle(0, -s * 0.06f, s * 0.46f, p);
+                // Sprinkles on scoops
+                canvas.drawCircle(-s * 0.18f, -s * 0.50f, s * 0.04f, p);
+                canvas.drawCircle(s * 0.16f, -s * 0.42f, s * 0.04f, p);
+                canvas.drawCircle(-s * 0.22f, -s * 0.06f, s * 0.045f, p);
+                canvas.drawCircle(s * 0.18f, -s * 0.10f, s * 0.045f, p);
+                // Waffle cone
+                Path cone = new Path();
+                cone.moveTo(-s * 0.44f, s * 0.08f);
+                cone.lineTo(0, s * 0.94f);
+                cone.lineTo(s * 0.44f, s * 0.08f);
+                cone.close();
+                canvas.drawPath(cone, p);
+                // Waffle stripes
+                canvas.drawLine(-s * 0.28f, s * 0.38f, s * 0.22f, s * 0.12f, p);
+                canvas.drawLine(-s * 0.16f, s * 0.64f, s * 0.32f, s * 0.32f, p);
+                canvas.drawLine(s * 0.28f, s * 0.38f, -s * 0.22f, s * 0.12f, p);
+                canvas.drawLine(s * 0.16f, s * 0.64f, -s * 0.32f, s * 0.32f, p);
+                break;
+            }
+            case 10: { // Cuddly Teddy Bear
+                // Ears
+                canvas.drawCircle(-s * 0.46f, -s * 0.68f, s * 0.20f, p);
+                canvas.drawCircle(-s * 0.46f, -s * 0.68f, s * 0.10f, p);
+                canvas.drawCircle(s * 0.46f, -s * 0.68f, s * 0.20f, p);
+                canvas.drawCircle(s * 0.46f, -s * 0.68f, s * 0.10f, p);
+                // Head
+                canvas.drawCircle(0, -s * 0.34f, s * 0.46f, p);
+                // Eyes & muzzle
+                canvas.drawCircle(-s * 0.18f, -s * 0.42f, s * 0.06f, p);
+                canvas.drawCircle(s * 0.18f, -s * 0.42f, s * 0.06f, p);
+                canvas.drawOval(new RectF(-s * 0.22f, -s * 0.28f, s * 0.22f, -s * 0.02f), p);
+                canvas.drawCircle(0, -s * 0.20f, s * 0.065f, p);
+                canvas.drawArc(new RectF(-s * 0.14f, -s * 0.16f, s * 0.14f, -s * 0.04f),
+                        10, 160, false, p);
+                // Body & Tummy patch
+                canvas.drawOval(new RectF(-s * 0.48f, s * 0.06f, s * 0.48f, s * 0.84f), p);
+                canvas.drawOval(new RectF(-s * 0.28f, s * 0.22f, s * 0.28f, s * 0.68f), p);
+                // Arms
+                canvas.drawOval(new RectF(-s * 0.78f, s * 0.14f, -s * 0.38f, s * 0.44f), p);
+                canvas.drawOval(new RectF(s * 0.38f, s * 0.14f, s * 0.78f, s * 0.44f), p);
+                // Feet
+                canvas.drawOval(new RectF(-s * 0.56f, s * 0.64f, -s * 0.12f, s * 0.96f), p);
+                canvas.drawOval(new RectF(s * 0.12f, s * 0.64f, s * 0.56f, s * 0.96f), p);
+                canvas.drawCircle(-s * 0.34f, s * 0.80f, s * 0.09f, p);
+                canvas.drawCircle(s * 0.34f, s * 0.80f, s * 0.09f, p);
+                break;
+            }
+            default: { // Festive Diya Lamp
+                // Outer & inner flame
+                Path flame = new Path();
+                flame.moveTo(0, -s * 0.88f);
+                flame.cubicTo(s * 0.38f, -s * 0.34f, s * 0.30f, s * 0.06f, 0, s * 0.10f);
+                flame.cubicTo(-s * 0.30f, s * 0.06f, -s * 0.38f, -s * 0.34f, 0, -s * 0.88f);
+                flame.close();
+                canvas.drawPath(flame, p);
+                Path innerFlame = new Path();
+                innerFlame.moveTo(0, -s * 0.50f);
+                innerFlame.cubicTo(s * 0.16f, -s * 0.24f, s * 0.14f, 0, 0, s * 0.04f);
+                innerFlame.cubicTo(-s * 0.14f, 0, -s * 0.16f, -s * 0.24f, 0, -s * 0.50f);
+                innerFlame.close();
+                canvas.drawPath(innerFlame, p);
+                // Diya bowl
+                Path bowl = new Path();
+                bowl.moveTo(-s * 0.90f, s * 0.16f);
+                bowl.lineTo(s * 0.90f, s * 0.16f);
+                bowl.cubicTo(s * 0.80f, s * 0.88f, -s * 0.80f, s * 0.88f, -s * 0.90f, s * 0.16f);
+                bowl.close();
+                canvas.drawPath(bowl, p);
+                // Decorative rim band & gems
+                canvas.drawArc(new RectF(-s * 0.82f, s * 0.06f, s * 0.82f, s * 0.52f), 15, 150, false, p);
+                canvas.drawCircle(-s * 0.44f, s * 0.52f, s * 0.10f, p);
+                canvas.drawCircle(0, s * 0.60f, s * 0.12f, p);
+                canvas.drawCircle(s * 0.44f, s * 0.52f, s * 0.10f, p);
+                // Base stand
+                canvas.drawRoundRect(-s * 0.36f, s * 0.72f, s * 0.36f, s * 0.90f,
+                        s * 0.08f, s * 0.08f, p);
+                // Surrounding glow rays & stars
+                Path s1 = new Path();
+                StickerRenderer.buildStarPath(s1, -s * 0.72f, -s * 0.46f, s * 0.16f, s * 0.07f, 4);
+                canvas.drawPath(s1, p);
+                Path s2 = new Path();
+                StickerRenderer.buildStarPath(s2, s * 0.72f, -s * 0.46f, s * 0.16f, s * 0.07f, 4);
+                canvas.drawPath(s2, p);
+                canvas.drawCircle(-s * 0.48f, -s * 0.76f, s * 0.07f, p);
+                canvas.drawCircle(s * 0.48f, -s * 0.76f, s * 0.07f, p);
                 break;
             }
         }

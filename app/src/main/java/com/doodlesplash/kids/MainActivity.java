@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         content.addView(grid, gridLp);
 
-        addModeCard(grid, 0, 0, "Free Draw", "Crayons, neon\n& magic brushes",
+        addModeCard(grid, 0, 0, "Free Draw", "Brushes & 24\ncute stickers",
                 0xFFFF5C8D, 0xFFD9386B, ModeIconView.KIND_DRAW, v -> {
                     sfx.playPop();
                     Intent i = new Intent(this, DrawingActivity.class);
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
                     startActivity(i);
                 });
 
-        addModeCard(grid, 0, 1, "Coloring Fun", "6 cute pages\nto paint & fill",
+        addModeCard(grid, 0, 1, "Coloring Fun", "12 cute pages\nto paint & fill",
                 0xFF1EC6B6, 0xFF0E9488, ModeIconView.KIND_COLOR, v -> {
                     sfx.playPop();
                     showColoringPicker();
@@ -281,7 +281,7 @@ public class MainActivity extends Activity {
         scroll.addView(grid);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Pick a Coloring Page!")
+                .setTitle("Pick a Coloring Page! (12)")
                 .setView(scroll)
                 .setNegativeButton("Cancel", null)
                 .create();

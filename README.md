@@ -4,11 +4,11 @@ A cheerful, tactile, zero-dependency native Android drawing game built for kids 
 
 ## Features
 - **Free Draw** — Blank sketchbook for open-ended creativity.
-- **Coloring Fun** — 6 vector coloring pages (*Rocket, Dino, House, Fish, Cat, Butterfly*) rendered freshly on top with high-contrast outlines (black with a subtle white halo on light paper; white on Night) so lines stay sharp over any color and guide flood-fill cleanly.
-- **Trace & Learn (42 Packs)** — Tabbed picker with **Shapes (6)**, **Full A–Z Letters (26)**, and **0–9 Numbers (10)**, start-dot hint, live percentage tracking, glowing checkpoints, confetti bursts, earned stars, and built-in Android `TextToSpeech` voice prompts (tap the title to replay!).
-- **Scratch Art (Rainbow Foil Mode)** — Dark starry scratch coat hiding an animated shimmering rainbow gradient with twinkling stars underneath; dragging sprays flying metallic foil flakes & rainbow sparkle particles (with **Scratch**, **Star Cut**, and **Stickers** tools), gentle twinkle chimes, a live **reveal progress bar** (with confetti + ★ rewards at 50% and 80%!), 4 foil themes (**Classic, Pastel, Aurora, Silver**), and a golden sparkle curtain wipe on **Re-coat**!
+- **Coloring Fun (12 Pages)** — 12 crisp vector coloring pages (*Rocket, Dino, House, Fish, Cat, Butterfly, Robot, Cupcake, Sailboat, Ice Cream, Teddy Bear, Diya Lamp*) rendered freshly on top with high-contrast outlines (black with a subtle white halo on light paper; white on Night) so lines stay sharp over any color and guide flood-fill cleanly.
+- **Trace & Learn (42 Packs)** — Tabbed picker with **Shapes (6)**, **Full A–Z Letters (26)**, and **0–9 Numbers (10)**, start-dot hint, live percentage tracking, glowing checkpoints, built-in Android `TextToSpeech` voice prompts (tap the title to replay!), and a joyful completion celebration (triple confetti/star/heart cannons, spinning golden sunburst, bouncing star medallion banner, fanfare, and earned ★!).
+- **Scratch Art (Rainbow Foil Mode)** — Dark starry scratch coat hiding an animated shimmering rainbow gradient with twinkling stars underneath; dragging sprays flying metallic foil flakes & rainbow sparkle particles (with **Scratch**, **Star Cut**, and **Stickers** tools), gentle twinkle chimes, a live **reveal progress bar** (celebrating with the golden medallion + ★ rewards at 50% and 80%!), 4 foil themes (**Classic, Pastel, Aurora, Silver**), and a golden sparkle curtain wipe on **Re-coat**!
 - **My Gallery** — Save drawings internally (re-open to keep painting or delete) and export PNGs to `Pictures/DoodleSplash` via scoped `MediaStore`.
-- **7 Playful Tools** — Crayon, Rainbow Magic, Neon Glow (works on both light paper and Night chalkboard without auto-switching backgrounds), Sparkle/Glitter, Paint Bucket (BFS scanline flood-fill respecting coloring outlines), Eraser, and 10 scalable vector **Stickers** (*Star, Heart, Smile, Sun, Cloud, Flower, Paw, Butterfly, Crown, Rocket*).
+- **7 Playful Tools** — Crayon, Rainbow Magic, Neon Glow (works on both light paper and Night chalkboard without auto-switching backgrounds), Sparkle/Glitter, Paint Bucket (BFS scanline flood-fill respecting coloring outlines), Eraser, and **24 scalable vector Stickers** (*Star, Heart, Smile, Sun, Cloud, Flower, Paw, Butterfly, Crown, Rocket, Rainbow, Moon, Ice Cream, Cupcake, Balloon, Donut, Music, Diamond, Umbrella, Car, Teddy, Ladybug, Diya, Frog*).
 - **Symmetry & 6× / 8× Rangoli Mode** — Toggle between `1×`, `2× Mirror`, `4× Magic`, **`6× Rangoli`** (60° lotus), and **`8× Rangoli`** (45° mandala) radial symmetry (with a quick-launch home card chooser and delicate radial guide lines — works with Scratch Art too!).
 - **Paper Backgrounds** — White Paper, Cream Sketchpad (with subtle polka dots), Sky Pastel, and Night Chalkboard, accessible from an always-visible **Paper** pill button.
 - **Android 15+ Edge-to-Edge Safe** — Proper `WindowInsets` padding and light system bar icons across all screens so the status bar, notch, and bottom navigation bar never overlap controls.
@@ -26,14 +26,14 @@ DoodleSplash/
 │       │   ├── MainActivity.java        # Animated 2x3 home screen & tabbed template pickers
 │       │   ├── DrawingActivity.java     # Studio UI, tools, palette, stickers, trace bar, TTS
 │       │   ├── GalleryActivity.java     # Local gallery grid
-│       │   ├── DrawingView.java         # Custom Canvas engine, Scratch Art, 8x Rangoli, flood fill
-│       │   ├── SceneTemplates.java      # 6 coloring pages & trace guide rendering
+│       │   ├── DrawingView.java         # Custom Canvas engine, Scratch Art, 6x/8x Rangoli, flood fill
+│       │   ├── SceneTemplates.java      # 12 coloring pages & trace guide rendering
 │       │   ├── TraceCatalog.java        # Full Shapes (6), A-Z (26), and 0-9 (10) trace vectors
 │       │   ├── VoiceHelper.java         # Android TextToSpeech voice prompt wrapper
-│       │   ├── StickerRenderer.java     # 10 vector stickers
+│       │   ├── StickerRenderer.java     # 24 vector stickers
 │       │   ├── SoundEffects.java        # Zero-asset PCM AudioTrack sound synth
 │       │   ├── StorageHelper.java       # Internal gallery, MediaStore export, stars
-│       │   ├── ConfettiOverlay.java     # Celebration particles
+│       │   ├── ConfettiOverlay.java     # Triple-cannon confetti, sunburst & star medallion animation
 │       │   └── UiUtils.java             # Toy button drawables, bounce animations, WindowInsets
 │       └── res/
 │           ├── drawable/ic_launcher.xml

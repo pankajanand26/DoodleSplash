@@ -302,11 +302,10 @@ public class DrawingActivity extends Activity {
             if (completedNow) {
                 int stars = StorageHelper.addStars(this, 1);
                 sfx.playCelebration();
-                confetti.burst();
                 TraceCatalog.Item item = TraceCatalog.get(drawingView.getTemplateIndex());
+                confetti.celebrate("Yay! " + item.title + "!",
+                        "+1 \u2605 Earned!  Total Stars: " + stars);
                 if (voice != null) voice.speak("Awesome! You traced the " + item.title + "!");
-                Toast.makeText(this, "Yay! " + item.title + " complete! \u2605 Stars: " + stars,
-                        Toast.LENGTH_SHORT).show();
             }
         });
         drawingView.setOnScratchProgressListener((pct, milestone50, milestone80) -> {
@@ -315,15 +314,14 @@ public class DrawingActivity extends Activity {
             if (milestone50 || milestone80) {
                 int stars = StorageHelper.addStars(this, 1);
                 sfx.playCelebration();
-                confetti.burst();
                 if (milestone80) {
+                    confetti.celebrate("Super Scratch Artist!",
+                            "+1 \u2605 Earned!  Total Stars: " + stars);
                     if (voice != null) voice.speak("Super scratch artist!");
-                    Toast.makeText(this, "Super Scratch Artist! \u2605 Stars: " + stars,
-                            Toast.LENGTH_SHORT).show();
                 } else {
+                    confetti.celebrate("Magic Rainbow!",
+                            "+1 \u2605 Earned!  Total Stars: " + stars);
                     if (voice != null) voice.speak("Magic rainbow revealed!");
-                    Toast.makeText(this, "Magic Rainbow Revealed! \u2605 Stars: " + stars,
-                            Toast.LENGTH_SHORT).show();
                 }
             }
         });
