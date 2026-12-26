@@ -111,13 +111,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         subLp.topMargin = UiUtils.dp(this, 4);
-        subLp.bottomMargin = UiUtils.dp(this, 22);
+        subLp.bottomMargin = UiUtils.dp(this, 12);
         content.addView(subtitle, subLp);
 
-        // 2x2 chunky mode grid
+        // 2x3 chunky mode grid
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(2);
-        grid.setRowCount(2);
+        grid.setRowCount(3);
         grid.setUseDefaultMargins(false);
         LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -134,16 +134,33 @@ public class MainActivity extends Activity {
         addModeCard(grid, 0, 1, "Coloring Fun", "6 cute pages\nto paint & fill",
                 0xFF1EC6B6, 0xFF0E9488, ModeIconView.KIND_COLOR, v -> {
                     sfx.playPop();
-                    showTemplatePicker(true);
+                    showColoringPicker();
                 });
 
-        addModeCard(grid, 1, 0, "Trace & Learn", "Shapes, ABCs\n& numbers!",
+        addModeCard(grid, 1, 0, "Trace & Learn", "Shapes, full\nA\u2013Z & 0\u20139!",
                 0xFF8B5CF6, 0xFF6D28D9, ModeIconView.KIND_TRACE, v -> {
                     sfx.playPop();
-                    showTemplatePicker(false);
+                    showTracePicker();
                 });
 
-        addModeCard(grid, 1, 1, "My Gallery", "See all your\nmasterpieces",
+        addModeCard(grid, 1, 1, "Scratch Art", "Scratch foil to\nreveal rainbow!",
+                0xFFFF6F59, 0xFFD64531, ModeIconView.KIND_SCRATCH, v -> {
+                    sfx.playPop();
+                    Intent i = new Intent(this, DrawingActivity.class);
+                    i.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.SCRATCH_OFF.name());
+                    startActivity(i);
+                });
+
+        addModeCard(grid, 2, 0, "8\u00D7 Rangoli", "Radial mandala\nmagic patterns",
+                0xFFD946EF, 0xFFA21CAF, ModeIconView.KIND_RANGOLI, v -> {
+                    sfx.playPop();
+                    Intent i = new Intent(this, DrawingActivity.class);
+                    i.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.FREE_DRAW.name());
+                    i.putExtra(DrawingActivity.EXTRA_SYMMETRY, DrawingView.Symmetry.RANGOLI_8.name());
+                    startActivity(i);
+                });
+
+        addModeCard(grid, 2, 1, "My Gallery", "See all your\nmasterpieces",
                 0xFFFFB703, 0xFFD97706, ModeIconView.KIND_GALLERY, v -> {
                     sfx.playPop();
                     startActivity(new Intent(this, GalleryActivity.class));
@@ -151,7 +168,7 @@ public class MainActivity extends Activity {
 
         // Bottom playful hint pill
         TextView footer = new TextView(this);
-        footer.setText("Tip: Try Rainbow, Sparkle & Mirror mode!");
+        footer.setText("Tip: Try 8\u00D7 Rangoli with Scratch Art!");
         footer.setTextSize(13);
         footer.setTypeface(Typeface.DEFAULT_BOLD);
         footer.setTextColor(0xFF7C3AED);
@@ -160,8 +177,8 @@ public class MainActivity extends Activity {
         footer.setBackground(UiUtils.roundedRect(0xFFEDE9FE, UiUtils.dp(this, 20), 0xFFDDD6FE, UiUtils.dp(this, 1)));
         LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        footLp.topMargin = UiUtils.dp(this, 14);
-        footLp.bottomMargin = UiUtils.dp(this, 6);
+        footLp.topMargin = UiUtils.dp(this, 10);
+        footLp.bottomMargin = UiUtils.dp(this, 4);
         content.addView(footer, footLp);
 
         root.addView(content);
@@ -200,21 +217,21 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
-        int pad = UiUtils.dp(this, 14);
-        card.setPadding(pad, pad, pad, UiUtils.dp(this, 18));
-        card.setBackground(UiUtils.toyCard(this, topColor, lipColor, 26));
+        int pad = UiUtils.dp(this, 10);
+        card.setPadding(pad, pad, pad, UiUtils.dp(this, 13));
+        card.setBackground(UiUtils.toyCard(this, topColor, lipColor, 22));
         card.setOnClickListener(listener);
         UiUtils.attachBounce(card);
 
         ModeIconView icon = new ModeIconView(this, iconKind);
         LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(
-                UiUtils.dp(this, 78), UiUtils.dp(this, 78));
-        iconLp.bottomMargin = UiUtils.dp(this, 10);
+                UiUtils.dp(this, 56), UiUtils.dp(this, 56));
+        iconLp.bottomMargin = UiUtils.dp(this, 6);
         card.addView(icon, iconLp);
 
         TextView t = new TextView(this);
         t.setText(titleText);
-        t.setTextSize(19);
+        t.setTextSize(17);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextColor(Color.WHITE);
         t.setGravity(Gravity.CENTER);
@@ -240,10 +257,7 @@ public class MainActivity extends Activity {
         grid.addView(card, glp);
     }
 
-    private void showTemplatePicker(boolean isColoring) {
-        int count = isColoring ? SceneTemplates.COLORING_COUNT : SceneTemplates.TRACE_COUNT;
-        String[] names = isColoring ? SceneTemplates.COLORING_NAMES : SceneTemplates.TRACE_NAMES;
-
+    private void showColoringPicker() {
         ScrollView scroll = new ScrollView(this);
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(2);
@@ -252,29 +266,27 @@ public class MainActivity extends Activity {
         scroll.addView(grid);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(isColoring ? "Pick a Coloring Page!" : "Pick a Shape to Trace!")
+                .setTitle("Pick a Coloring Page!")
                 .setView(scroll)
                 .setNegativeButton("Cancel", null)
                 .create();
 
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < SceneTemplates.COLORING_COUNT; i++) {
             final int idx = i;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
             int ip = UiUtils.dp(this, 10);
             item.setPadding(ip, ip, ip, ip);
-            item.setBackground(UiUtils.toyCard(this,
-                    isColoring ? 0xFFF0FDFA : 0xFFF5F3FF,
-                    isColoring ? 0xFF99F6E4 : 0xFFDDD6FE, 18));
+            item.setBackground(UiUtils.toyCard(this, 0xFFF0FDFA, 0xFF99F6E4, 18));
             UiUtils.attachBounce(item);
 
-            TemplatePreviewView preview = new TemplatePreviewView(this, isColoring, idx);
+            TemplatePreviewView preview = new TemplatePreviewView(this, true, idx);
             item.addView(preview, new LinearLayout.LayoutParams(
-                    UiUtils.dp(this, 108), UiUtils.dp(this, 108)));
+                    UiUtils.dp(this, 104), UiUtils.dp(this, 104)));
 
             TextView label = new TextView(this);
-            label.setText(names[i]);
+            label.setText(SceneTemplates.COLORING_NAMES[i]);
             label.setTextSize(15);
             label.setTypeface(Typeface.DEFAULT_BOLD);
             label.setTextColor(0xFF2B2340);
@@ -287,9 +299,7 @@ public class MainActivity extends Activity {
                 sfx.playPop();
                 dialog.dismiss();
                 Intent intent = new Intent(this, DrawingActivity.class);
-                intent.putExtra(DrawingActivity.EXTRA_MODE,
-                        isColoring ? DrawingView.Mode.COLORING.name()
-                                : DrawingView.Mode.TRACE.name());
+                intent.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.COLORING.name());
                 intent.putExtra(DrawingActivity.EXTRA_TEMPLATE_INDEX, idx);
                 startActivity(intent);
             });
@@ -302,6 +312,121 @@ public class MainActivity extends Activity {
             grid.addView(item, glp);
         }
 
+        dialog.show();
+    }
+
+    private void showTracePicker() {
+        LinearLayout wrapper = new LinearLayout(this);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        int wp = UiUtils.dp(this, 12);
+        wrapper.setPadding(wp, UiUtils.dp(this, 8), wp, UiUtils.dp(this, 4));
+
+        // Category tabs: Shapes (6) | A-Z (26) | 0-9 (10)
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabRow.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trLp.bottomMargin = UiUtils.dp(this, 8);
+        wrapper.addView(tabRow, trLp);
+
+        ScrollView scroll = new ScrollView(this);
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(3);
+        int gp = UiUtils.dp(this, 4);
+        grid.setPadding(gp, gp, gp, gp);
+        scroll.addView(grid);
+        wrapper.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiUtils.dp(this, 360)));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Trace & Learn (42 Packs)")
+                .setView(wrapper)
+                .setNegativeButton("Cancel", null)
+                .create();
+
+        TraceCatalog.Category[] cats = TraceCatalog.Category.values();
+        TextView[] tabBtns = new TextView[cats.length];
+
+        Runnable[] populate = new Runnable[1];
+        final TraceCatalog.Category[] activeCat = {TraceCatalog.Category.SHAPES};
+
+        populate[0] = () -> {
+            for (int c = 0; c < cats.length; c++) {
+                boolean sel = cats[c] == activeCat[0];
+                tabBtns[c].setBackground(UiUtils.toyCard(this,
+                        sel ? 0xFF8B5CF6 : Color.WHITE,
+                        sel ? 0xFF6D28D9 : 0xFFD6CEE8, 14));
+                tabBtns[c].setTextColor(sel ? Color.WHITE : 0xFF2B2340);
+            }
+            grid.removeAllViews();
+            int start = TraceCatalog.getCategoryStart(activeCat[0]);
+            int count = TraceCatalog.getCategoryCount(activeCat[0]);
+            for (int k = 0; k < count; k++) {
+                final int globalIdx = start + k;
+                TraceCatalog.Item info = TraceCatalog.get(globalIdx);
+                LinearLayout item = new LinearLayout(this);
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setGravity(Gravity.CENTER);
+                int ip = UiUtils.dp(this, 6);
+                item.setPadding(ip, ip, ip, UiUtils.dp(this, 8));
+                item.setBackground(UiUtils.toyCard(this, 0xFFF5F3FF, 0xFFDDD6FE, 14));
+                UiUtils.attachBounce(item);
+
+                TemplatePreviewView preview = new TemplatePreviewView(this, false, globalIdx);
+                item.addView(preview, new LinearLayout.LayoutParams(
+                        UiUtils.dp(this, 68), UiUtils.dp(this, 68)));
+
+                TextView label = new TextView(this);
+                label.setText(activeCat[0] == TraceCatalog.Category.SHAPES
+                        ? info.title : info.shortLabel);
+                label.setTextSize(13);
+                label.setTypeface(Typeface.DEFAULT_BOLD);
+                label.setTextColor(0xFF2B2340);
+                item.addView(label);
+
+                item.setOnClickListener(v -> {
+                    sfx.playPop();
+                    dialog.dismiss();
+                    Intent intent = new Intent(this, DrawingActivity.class);
+                    intent.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.TRACE.name());
+                    intent.putExtra(DrawingActivity.EXTRA_TEMPLATE_INDEX, globalIdx);
+                    startActivity(intent);
+                });
+
+                GridLayout.LayoutParams glp = new GridLayout.LayoutParams(
+                        GridLayout.spec(k / 3), GridLayout.spec(k % 3, 1f));
+                glp.width = 0;
+                int m = UiUtils.dp(this, 4);
+                glp.setMargins(m, m, m, m);
+                grid.addView(item, glp);
+            }
+            scroll.scrollTo(0, 0);
+        };
+
+        for (int c = 0; c < cats.length; c++) {
+            final TraceCatalog.Category cat = cats[c];
+            TextView tab = new TextView(this);
+            tab.setText(cat.label + " (" + TraceCatalog.getCategoryCount(cat) + ")");
+            tab.setTextSize(13);
+            tab.setTypeface(Typeface.DEFAULT_BOLD);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(UiUtils.dp(this, 8), UiUtils.dp(this, 8),
+                    UiUtils.dp(this, 8), UiUtils.dp(this, 11));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (c < cats.length - 1) lp.rightMargin = UiUtils.dp(this, 6);
+            UiUtils.attachBounce(tab);
+            tab.setOnClickListener(v -> {
+                sfx.playPop();
+                activeCat[0] = cat;
+                populate[0].run();
+            });
+            tabBtns[c] = tab;
+            tabRow.addView(tab, lp);
+        }
+
+        populate[0].run();
         dialog.show();
     }
 
@@ -409,6 +534,8 @@ public class MainActivity extends Activity {
         static final int KIND_COLOR = 1;
         static final int KIND_TRACE = 2;
         static final int KIND_GALLERY = 3;
+        static final int KIND_SCRATCH = 4;
+        static final int KIND_RANGOLI = 5;
         private final int kind;
 
         ModeIconView(Context ctx, int kind) {
@@ -448,7 +575,7 @@ public class MainActivity extends Activity {
                 canvas.drawRect(-r * 0.18f, r * 0.22f, r * 0.18f, r * 0.32f, p);
                 canvas.restore();
             } else if (kind == KIND_COLOR) {
-                // Paint palette dots
+                // Rocket coloring icon
                 StickerRenderer.drawSticker(canvas, 9, cx, cy, r * 0.68f, 0);
             } else if (kind == KIND_TRACE) {
                 // Dotted star
@@ -463,6 +590,43 @@ public class MainActivity extends Activity {
                 canvas.drawPath(star, dash);
                 p.setColor(0xFFFFC93C);
                 canvas.drawCircle(cx, cy - r * 0.62f, r * 0.14f, p);
+            } else if (kind == KIND_SCRATCH) {
+                // Dark scratch foil card with a vibrant rainbow swipe revealed!
+                p.setColor(0xFF1F1D36);
+                canvas.drawCircle(cx, cy, r * 0.74f, p);
+                Paint sw = new Paint(Paint.ANTI_ALIAS_FLAG);
+                sw.setStyle(Paint.Style.STROKE);
+                sw.setStrokeCap(Paint.Cap.ROUND);
+                sw.setStrokeWidth(Math.max(6f, r * 0.20f));
+                int[] rb = {0xFFFF3B6B, 0xFFFFC93C, 0xFF4ADE80, 0xFF38BDF8};
+                for (int i = 0; i < rb.length; i++) {
+                    float off = (i - 1.5f) * r * 0.20f;
+                    sw.setColor(rb[i]);
+                    canvas.drawLine(cx - r * 0.42f, cy + off + r * 0.16f,
+                            cx + r * 0.42f, cy + off - r * 0.16f, sw);
+                }
+                p.setColor(Color.WHITE);
+                Path st = new Path();
+                StickerRenderer.buildStarPath(st, cx + r * 0.34f, cy - r * 0.42f, r * 0.18f, r * 0.08f, 4);
+                canvas.drawPath(st, p);
+            } else if (kind == KIND_RANGOLI) {
+                // 8-petal vibrant mandala / rangoli lotus
+                int[] petals = {
+                        0xFFFF5C8D, 0xFFFFC93C, 0xFF1EC6B6, 0xFF8B5CF6,
+                        0xFFFF5C8D, 0xFFFFC93C, 0xFF1EC6B6, 0xFF8B5CF6
+                };
+                for (int i = 0; i < 8; i++) {
+                    canvas.save();
+                    canvas.translate(cx, cy);
+                    canvas.rotate(i * 45f);
+                    p.setColor(petals[i]);
+                    canvas.drawOval(new RectF(-r * 0.16f, -r * 0.68f, r * 0.16f, -r * 0.12f), p);
+                    canvas.restore();
+                }
+                p.setColor(0xFFFFD93D);
+                canvas.drawCircle(cx, cy, r * 0.22f, p);
+                p.setColor(0xFFFF3B6B);
+                canvas.drawCircle(cx, cy, r * 0.10f, p);
             } else {
                 // Polaroid gallery preview
                 p.setColor(0xFFE0F2FE);

@@ -5,11 +5,14 @@ import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
 import java.util.ArrayDeque;
@@ -21,14 +24,14 @@ import java.util.Random;
 /**
  * Core interactive kids drawing surface supporting:
  * - Crayon, Rainbow Magic, Neon Glow, Sparkle/Glitter, Paint Bucket, Eraser, Stickers
- * - 2-way horizontal mirror & 4-way kaleidoscope symmetry
- * - Coloring page outline overlay (so outlines stay sharp & guide flood-fill)
- * - Trace & Learn dotted paths with live completion tracking
+ * - Scratch-Off Rainbow Foil mode
+ * - 2-way mirror, 4-way kaleidoscope, and 8-way radial Rangoli symmetry
+ * - Coloring page high-contrast vector overlay & Trace & Learn (Shapes, A-Z, 0-9)
  * - Undo/Redo bitmap history stack
  */
 public class DrawingView extends View {
     public enum Mode {
-        FREE_DRAW, COLORING, TRACE
+        FREE_DRAW, COLORING, TRACE, SCRATCH_OFF
     }
 
     public enum Tool {
@@ -36,7 +39,7 @@ public class DrawingView extends View {
     }
 
     public enum Symmetry {
-        NONE, MIRROR_X, KALEIDOSCOPE
+        NONE, MIRROR_X, KALEIDOSCOPE, RANGOLI_8
     }
 
     public interface OnTraceProgressListener {
@@ -50,6 +53,21 @@ public class DrawingView extends View {
             0xFFE8F6FF, // Sky pastel
             0xFF1F1D36  // Magic chalkboard night
     };
+    private static final int[] SCRATCH_FOIL_COLORS = {
+            0xFF17152B, // Midnight cosmic foil
+            0xFF2E1A3B, // Plum velvet foil
+            0xFF0F292E, // Emerald night foil
+            0xFF262A36  // Silver slate foil
+    };
+    private static final double[] RANGOLI_COS = new double[8];
+    private static final double[] RANGOLI_SIN = new double[8];
+    static {
+        for (int i = 0; i < 8; i++) {
+            double a = i * (Math.PI / 4.0);
+            RANGOLI_COS[i] = Math.cos(a);
+            RANGOLI_SIN[i] = Math.sin(a);
+        }
+    }
 
     private Mode mode = Mode.FREE_DRAW;
     private Tool tool = Tool.CRAYON;
@@ -62,6 +80,7 @@ public class DrawingView extends View {
 
     private Bitmap drawBitmap;
     private Canvas drawCanvas;
+    private Bitmap scratchRainbowBitmap;
     private Bitmap outlineBitmap;
     private Bitmap initialLoadBitmap;
 
@@ -163,9 +182,15 @@ public class DrawingView extends View {
     public void setSelectedSticker(int index) { this.selectedSticker = index; }
     public Symmetry getSymmetry() { return symmetry; }
 
+    public void setSymmetry(Symmetry sym) {
+        this.symmetry = sym;
+        invalidate();
+    }
+
     public Symmetry cycleSymmetry() {
         if (symmetry == Symmetry.NONE) symmetry = Symmetry.MIRROR_X;
         else if (symmetry == Symmetry.MIRROR_X) symmetry = Symmetry.KALEIDOSCOPE;
+        else if (symmetry == Symmetry.KALEIDOSCOPE) symmetry = Symmetry.RANGOLI_8;
         else symmetry = Symmetry.NONE;
         invalidate();
         return symmetry;
@@ -173,6 +198,9 @@ public class DrawingView extends View {
 
     public int cycleBackground() {
         bgIndex = (bgIndex + 1) % BG_COLORS.length;
+        if (mode == Mode.SCRATCH_OFF && getWidth() > 0 && getHeight() > 0) {
+            buildScratchRainbowBitmap(getWidth(), getHeight());
+        }
         invalidate();
         return bgIndex;
     }
@@ -182,7 +210,7 @@ public class DrawingView extends View {
     }
 
     public boolean isDarkBackground() {
-        return bgIndex == 3;
+        return mode == Mode.SCRATCH_OFF || bgIndex == 3;
     }
 
     public void setDarkBackground(boolean dark) {
@@ -200,6 +228,13 @@ public class DrawingView extends View {
     private void rebuildBuffers(int w, int h) {
         drawBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         drawCanvas = new Canvas(drawBitmap);
+
+        if (mode == Mode.SCRATCH_OFF) {
+            buildScratchRainbowBitmap(w, h);
+            fillScratchFoil(drawCanvas, w, h);
+        } else {
+            scratchRainbowBitmap = null;
+        }
 
         if (initialLoadBitmap != null) {
             RectF dst = fitCenterRect(initialLoadBitmap.getWidth(), initialLoadBitmap.getHeight(), w, h);
@@ -225,6 +260,70 @@ public class DrawingView extends View {
             tracePath = null;
             traceCheckpoints.clear();
             traceHits = new boolean[0];
+        }
+    }
+
+    private void buildScratchRainbowBitmap(int w, int h) {
+        scratchRainbowBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas rc = new Canvas(scratchRainbowBitmap);
+        int[] gradColors;
+        if (bgIndex == 1) {
+            // Cotton candy pastel rainbow
+            gradColors = new int[]{
+                    0xFFFF9EC4, 0xFFFFD6A5, 0xFFFDFFB6, 0xFFCAFFBF, 0xFF9BF6FF, 0xFFBDB2FF, 0xFFFFC6FF
+            };
+        } else if (bgIndex == 2) {
+            // Tropical aurora neon
+            gradColors = new int[]{
+                    0xFF00F5D4, 0xFF00BBF9, 0xFF9B5DE5, 0xFFF15BB5, 0xFFFEE440, 0xFF00F5D4
+            };
+        } else {
+            // Classic vibrant spectrum rainbow
+            gradColors = new int[]{
+                    0xFFFF3B6B, 0xFFFF8A3D, 0xFFFFE03D, 0xFF4ADE80, 0xFF1EC6B6, 0xFF3B82F6, 0xFF9B5DE5, 0xFFFF5C8D
+            };
+        }
+        Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        gp.setShader(new LinearGradient(0, 0, w, h, gradColors, null, Shader.TileMode.CLAMP));
+        rc.drawRect(0, 0, w, h, gp);
+
+        // Subtle glittering shimmer dots & tiny stars hidden in the rainbow
+        Paint shimmer = new Paint(Paint.ANTI_ALIAS_FLAG);
+        shimmer.setColor(Color.WHITE);
+        Random r = new Random(42L + bgIndex);
+        Path star = new Path();
+        for (int i = 0; i < 65; i++) {
+            float sx = r.nextFloat() * w;
+            float sy = r.nextFloat() * h;
+            float sr = 3f + r.nextFloat() * 7f;
+            shimmer.setAlpha(70 + r.nextInt(110));
+            if (i % 3 == 0) {
+                StickerRenderer.buildStarPath(star, sx, sy, sr * 1.4f, sr * 0.55f, 4);
+                rc.drawPath(star, shimmer);
+            } else {
+                rc.drawCircle(sx, sy, sr * 0.55f, shimmer);
+            }
+        }
+    }
+
+    private void fillScratchFoil(Canvas c, int w, int h) {
+        c.drawColor(SCRATCH_FOIL_COLORS[bgIndex % SCRATCH_FOIL_COLORS.length]);
+        // Faint starry speckles on top of the foil coat so it looks like real scratch paper!
+        Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sp.setColor(Color.WHITE);
+        Random r = new Random(77L + bgIndex);
+        for (int i = 0; i < 55; i++) {
+            sp.setAlpha(18 + r.nextInt(45));
+            c.drawCircle(r.nextFloat() * w, r.nextFloat() * h, 1.5f + r.nextFloat() * 2.5f, sp);
+        }
+        // Subtle "Scratch me!" decorative tiny diamond sparkles
+        sp.setAlpha(38);
+        Path star = new Path();
+        for (int i = 0; i < 10; i++) {
+            float sx = (0.12f + r.nextFloat() * 0.76f) * w;
+            float sy = (0.12f + r.nextFloat() * 0.76f) * h;
+            StickerRenderer.buildStarPath(star, sx, sy, 10f, 4f, 4);
+            c.drawPath(star, sp);
         }
     }
 
@@ -278,7 +377,11 @@ public class DrawingView extends View {
     public void clearCanvas() {
         if (drawCanvas == null) return;
         pushUndoSnapshot();
-        drawCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+        if (mode == Mode.SCRATCH_OFF) {
+            fillScratchFoil(drawCanvas, drawBitmap.getWidth(), drawBitmap.getHeight());
+        } else {
+            drawCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+        }
         if (mode == Mode.TRACE) {
             traceHits = new boolean[traceCheckpoints.size()];
             traceCelebrated = false;
@@ -293,7 +396,11 @@ public class DrawingView extends View {
         if (w <= 0 || h <= 0) return null;
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        c.drawColor(BG_COLORS[bgIndex]);
+        if (mode == Mode.SCRATCH_OFF && scratchRainbowBitmap != null) {
+            c.drawBitmap(scratchRainbowBitmap, 0, 0, null);
+        } else {
+            c.drawColor(BG_COLORS[bgIndex]);
+        }
         if (drawBitmap != null) c.drawBitmap(drawBitmap, 0, 0, null);
         if (mode == Mode.COLORING) {
             SceneTemplates.drawColoringOutlineHighContrast(
@@ -308,17 +415,21 @@ public class DrawingView extends View {
         int w = getWidth();
         int h = getHeight();
 
-        // Background sheet
-        canvas.drawColor(BG_COLORS[bgIndex]);
+        // Background sheet (or hidden rainbow layer in Scratch-Off mode)
+        if (mode == Mode.SCRATCH_OFF && scratchRainbowBitmap != null) {
+            canvas.drawBitmap(scratchRainbowBitmap, 0, 0, bitmapPaint);
+        } else {
+            canvas.drawColor(BG_COLORS[bgIndex]);
 
-        // Subtle polka paper texture on bright backgrounds
-        if (bgIndex == 1) {
-            Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-            dot.setColor(0x148B5CF6);
-            int step = 48;
-            for (int y = step / 2; y < h; y += step) {
-                for (int x = step / 2; x < w; x += step) {
-                    canvas.drawCircle(x, y, 3f, dot);
+            // Subtle polka paper texture on Cream background
+            if (bgIndex == 1) {
+                Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+                dot.setColor(0x148B5CF6);
+                int step = 48;
+                for (int y = step / 2; y < h; y += step) {
+                    for (int x = step / 2; x < w; x += step) {
+                        canvas.drawCircle(x, y, 3f, dot);
+                    }
                 }
             }
         }
@@ -329,7 +440,7 @@ public class DrawingView extends View {
                     traceHits, isDarkBackground());
         }
 
-        // Main drawing bitmap
+        // Main drawing bitmap (or scratchable foil layer in Scratch-Off mode)
         if (drawBitmap != null) {
             canvas.drawBitmap(drawBitmap, 0, 0, bitmapPaint);
         }
@@ -342,10 +453,32 @@ public class DrawingView extends View {
 
         // Symmetry guide lines
         if (symmetry != Symmetry.NONE) {
-            canvas.drawLine(w * 0.5f, 0, w * 0.5f, h, guideLinePaint);
-            if (symmetry == Symmetry.KALEIDOSCOPE) {
-                canvas.drawLine(0, h * 0.5f, w, h * 0.5f, guideLinePaint);
+            guideLinePaint.setColor(isDarkBackground() ? 0x55FFFFFF : 0x448B5CF6);
+            guideLinePaint.setPathEffect(new DashPathEffect(new float[]{12f, 12f}, 0f));
+            if (symmetry == Symmetry.RANGOLI_8) {
+                float cx = w * 0.5f;
+                float cy = h * 0.5f;
+                float maxR = (float) Math.hypot(cx, cy);
+                for (int i = 0; i < 4; i++) {
+                    float dx = (float) (RANGOLI_COS[i] * maxR);
+                    float dy = (float) (RANGOLI_SIN[i] * maxR);
+                    canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, guideLinePaint);
+                }
+                // Delicate center lotus guide dot
+                Paint centerDot = new Paint(Paint.ANTI_ALIAS_FLAG);
+                centerDot.setStyle(Paint.Style.STROKE);
+                centerDot.setStrokeWidth(3f);
+                centerDot.setColor(isDarkBackground() ? 0x66FFC93C : 0x55FF5C8D);
+                canvas.drawCircle(cx, cy, 18f, centerDot);
+                centerDot.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(cx, cy, 5f, centerDot);
+            } else {
+                canvas.drawLine(w * 0.5f, 0, w * 0.5f, h, guideLinePaint);
+                if (symmetry == Symmetry.KALEIDOSCOPE) {
+                    canvas.drawLine(0, h * 0.5f, w, h * 0.5f, guideLinePaint);
+                }
             }
+            guideLinePaint.setPathEffect(null);
         }
     }
 
@@ -365,7 +498,7 @@ public class DrawingView extends View {
                     invalidate();
                     return true;
                 }
-                if (tool == Tool.BUCKET) {
+                if (tool == Tool.BUCKET && mode != Mode.SCRATCH_OFF) {
                     pushUndoSnapshot();
                     floodFill((int) x, (int) y, brushColor);
                     if (soundEffects != null) soundEffects.playFill();
@@ -415,6 +548,18 @@ public class DrawingView extends View {
         float w = getWidth();
         float h = getHeight();
         float radius = Math.max(36f, brushSizePx * 2.2f);
+        if (symmetry == Symmetry.RANGOLI_8) {
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float dx = x - cx;
+            float dy = y - cy;
+            for (int k = 0; k < 8; k++) {
+                float rx = (float) (cx + dx * RANGOLI_COS[k] - dy * RANGOLI_SIN[k]);
+                float ry = (float) (cy + dx * RANGOLI_SIN[k] + dy * RANGOLI_COS[k]);
+                StickerRenderer.drawSticker(drawCanvas, selectedSticker, rx, ry, radius * 0.78f, 0);
+            }
+            return;
+        }
         StickerRenderer.drawSticker(drawCanvas, selectedSticker, x, y, radius, 0);
         if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
             StickerRenderer.drawSticker(drawCanvas, selectedSticker, w - x, y, radius, 0);
@@ -430,13 +575,25 @@ public class DrawingView extends View {
         float h = getHeight();
 
         if (tool == Tool.SPARKLE) {
-            scatterSparkles(x2, y2);
-            if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
-                scatterSparkles(w - x2, y2);
-            }
-            if (symmetry == Symmetry.KALEIDOSCOPE) {
-                scatterSparkles(x2, h - y2);
-                scatterSparkles(w - x2, h - y2);
+            if (symmetry == Symmetry.RANGOLI_8) {
+                float cx = w * 0.5f;
+                float cy = h * 0.5f;
+                float dx = x2 - cx;
+                float dy = y2 - cy;
+                for (int k = 0; k < 8; k++) {
+                    float rx = (float) (cx + dx * RANGOLI_COS[k] - dy * RANGOLI_SIN[k]);
+                    float ry = (float) (cy + dx * RANGOLI_SIN[k] + dy * RANGOLI_COS[k]);
+                    scatterSparkles(rx, ry);
+                }
+            } else {
+                scatterSparkles(x2, y2);
+                if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
+                    scatterSparkles(w - x2, y2);
+                }
+                if (symmetry == Symmetry.KALEIDOSCOPE) {
+                    scatterSparkles(x2, h - y2);
+                    scatterSparkles(w - x2, h - y2);
+                }
             }
             long now = System.currentTimeMillis();
             if (soundEffects != null && now - lastSparkleSoundMs > 260L) {
@@ -450,6 +607,25 @@ public class DrawingView extends View {
             rainbowHue = (rainbowHue + 4.5f) % 360f;
         }
 
+        if (symmetry == Symmetry.RANGOLI_8) {
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float dx1 = x1 - cx;
+            float dy1 = y1 - cy;
+            float dx2 = x2 - cx;
+            float dy2 = y2 - cy;
+            for (int k = 0; k < 8; k++) {
+                double cos = RANGOLI_COS[k];
+                double sin = RANGOLI_SIN[k];
+                float rx1 = (float) (cx + dx1 * cos - dy1 * sin);
+                float ry1 = (float) (cy + dx1 * sin + dy1 * cos);
+                float rx2 = (float) (cx + dx2 * cos - dy2 * sin);
+                float ry2 = (float) (cy + dx2 * sin + dy2 * cos);
+                drawSingleSegment(rx1, ry1, rx2, ry2);
+            }
+            return;
+        }
+
         drawSingleSegment(x1, y1, x2, y2);
         if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
             drawSingleSegment(w - x1, y1, w - x2, y2);
@@ -461,8 +637,9 @@ public class DrawingView extends View {
     }
 
     private void drawSingleSegment(float x1, float y1, float x2, float y2) {
-        if (tool == Tool.ERASER) {
-            erasePaint.setStrokeWidth(brushSizePx * 1.9f);
+        if (mode == Mode.SCRATCH_OFF || tool == Tool.ERASER) {
+            float width = (mode == Mode.SCRATCH_OFF) ? brushSizePx * 1.45f : brushSizePx * 1.9f;
+            erasePaint.setStrokeWidth(width);
             drawCanvas.drawLine(x1, y1, x2, y2, erasePaint);
         } else if (tool == Tool.NEON) {
             glowPaint.setColor(brushColor);
@@ -493,6 +670,21 @@ public class DrawingView extends View {
     }
 
     private void scatterSparkles(float cx, float cy) {
+        if (mode == Mode.SCRATCH_OFF) {
+            // Scratch out twinkling star-shaped rainbow cutouts!
+            Paint starClear = new Paint(Paint.ANTI_ALIAS_FLAG);
+            starClear.setStyle(Paint.Style.FILL);
+            starClear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+            float spread = brushSizePx * 1.6f;
+            for (int i = 0; i < 2; i++) {
+                float sx = cx + (random.nextFloat() - 0.5f) * spread * 2f;
+                float sy = cy + (random.nextFloat() - 0.5f) * spread * 2f;
+                float r = 10f + random.nextFloat() * Math.max(10f, brushSizePx * 0.7f);
+                StickerRenderer.buildStarPath(tempStar, sx, sy, r, r * 0.42f, 5);
+                drawCanvas.drawPath(tempStar, starClear);
+            }
+            return;
+        }
         int[] sparklePalette = {
                 brushColor, 0xFFFFC93C, 0xFFFFFFFF, 0xFFFF5C8D, 0xFF1EC6B6, 0xFF8B5CF6
         };

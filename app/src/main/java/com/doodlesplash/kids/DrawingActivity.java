@@ -32,6 +32,7 @@ public class DrawingActivity extends Activity {
     public static final String EXTRA_MODE = "mode";
     public static final String EXTRA_TEMPLATE_INDEX = "template_index";
     public static final String EXTRA_LOAD_FILE = "load_file";
+    public static final String EXTRA_SYMMETRY = "symmetry";
 
     private static final int[] PALETTE = {
             0xFFFF3B6B, 0xFFFF8A3D, 0xFFFFC93C, 0xFF4ADE80,
@@ -52,10 +53,21 @@ public class DrawingActivity extends Activity {
             DrawingView.Tool.ERASER,
             DrawingView.Tool.STICKER
     };
+    private static final String[] SCRATCH_TOOL_LABELS = {
+            "Scratch", "Star Cut", "Stickers"
+    };
+    private static final DrawingView.Tool[] SCRATCH_TOOLS = {
+            DrawingView.Tool.CRAYON,
+            DrawingView.Tool.SPARKLE,
+            DrawingView.Tool.STICKER
+    };
 
     private DrawingView drawingView;
     private ConfettiOverlay confetti;
     private SoundEffects sfx;
+    private VoiceHelper voice;
+    private DrawingView.Mode sessionMode = DrawingView.Mode.FREE_DRAW;
+    private DrawingView.Tool[] activeTools = TOOLS;
 
     private TextView templateLabel;
     private ProgressBar traceBar;
@@ -80,6 +92,7 @@ public class DrawingActivity extends Activity {
         super.onCreate(savedInstanceState);
         UiUtils.configureLightSystemBars(this);
         sfx = new SoundEffects(this);
+        voice = new VoiceHelper(this, sfx);
 
         String modeName = getIntent().getStringExtra(EXTRA_MODE);
         DrawingView.Mode mode = DrawingView.Mode.FREE_DRAW;
@@ -89,6 +102,18 @@ public class DrawingActivity extends Activity {
             } catch (IllegalArgumentException ignored) {
             }
         }
+        sessionMode = mode;
+        activeTools = (mode == DrawingView.Mode.SCRATCH_OFF) ? SCRATCH_TOOLS : TOOLS;
+
+        DrawingView.Symmetry startSymmetry = DrawingView.Symmetry.NONE;
+        String symName = getIntent().getStringExtra(EXTRA_SYMMETRY);
+        if (symName != null) {
+            try {
+                startSymmetry = DrawingView.Symmetry.valueOf(symName);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+
         int templateIndex = getIntent().getIntExtra(EXTRA_TEMPLATE_INDEX, 0);
         String loadPath = getIntent().getStringExtra(EXTRA_LOAD_FILE);
         Bitmap preload = null;
@@ -120,9 +145,11 @@ public class DrawingActivity extends Activity {
         topRow.addView(makeActionPill("Redo", 0xFFFFFFFF, 0xFFD6CEE8, 0xFF2B2340, v -> {
             if (drawingView.redo()) sfx.playPop();
         }), weightedPillLp(0.9f, true));
-        topRow.addView(makeActionPill("Clear", 0xFFFEE2E2, 0xFFFCA5A5, 0xFFB91C1C, v -> {
+        topRow.addView(makeActionPill(
+                mode == DrawingView.Mode.SCRATCH_OFF ? "Re-coat" : "Clear",
+                0xFFFEE2E2, 0xFFFCA5A5, 0xFFB91C1C, v -> {
             confirmClear();
-        }), weightedPillLp(0.95f, true));
+        }), weightedPillLp(1.0f, true));
         topRow.addView(makeActionPill("Save \u2605", 0xFF1EC6B6, 0xFF0E9488, Color.WHITE, v -> {
             saveMasterpiece();
         }), weightedPillLp(1.15f, false));
@@ -130,7 +157,7 @@ public class DrawingActivity extends Activity {
         root.addView(topRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // --- TOP OPTIONS ROW 2 (Mirror, Paper/Night switcher, SFX always visible) ---
+        // --- TOP OPTIONS ROW 2 (Mirror/Rangoli, Paper/Foil switcher, Sound always visible) ---
         LinearLayout optionsRow = new LinearLayout(this);
         optionsRow.setOrientation(LinearLayout.HORIZONTAL);
         optionsRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -140,12 +167,9 @@ public class DrawingActivity extends Activity {
 
         mirrorBtn = makeActionPill("Mirror: 1\u00D7", 0xFFEDE9FE, 0xFFC4B5FD, 0xFF5B21B6, v -> {
             sfx.playPop();
-            DrawingView.Symmetry sym = drawingView.cycleSymmetry();
-            if (sym == DrawingView.Symmetry.NONE) mirrorBtn.setText("Mirror: 1\u00D7");
-            else if (sym == DrawingView.Symmetry.MIRROR_X) mirrorBtn.setText("Mirror: 2\u00D7");
-            else mirrorBtn.setText("Mirror: 4\u00D7");
+            updateMirrorButton(drawingView.cycleSymmetry());
         });
-        optionsRow.addView(mirrorBtn, weightedPillLp(1.1f, true));
+        optionsRow.addView(mirrorBtn, weightedPillLp(1.15f, true));
 
         bgBtn = makeActionPill("Paper: White", 0xFFFFFFFF, 0xFF93C5FD, 0xFF1E3A8A, v -> {
             sfx.playPop();
@@ -157,6 +181,7 @@ public class DrawingActivity extends Activity {
         muteBtn = makeActionPill(sfx.isMuted() ? "Sound: OFF" : "Sound: ON",
                 0xFFFEF3C7, 0xFFFCD34D, 0xFF92400E, v -> {
                     boolean m = sfx.toggleMute();
+                    if (m && voice != null) voice.stop();
                     muteBtn.setText(m ? "Sound: OFF" : "Sound: ON");
                 });
         optionsRow.addView(muteBtn, weightedPillLp(1.0f, false));
@@ -177,14 +202,20 @@ public class DrawingActivity extends Activity {
                         ? SceneTemplates.COLORING_COUNT : SceneTemplates.TRACE_COUNT;
                 int next = (drawingView.getTemplateIndex() - 1 + count) % count;
                 drawingView.setTemplateIndex(next);
-                updateTemplateLabel();
+                updateTemplateLabel(true);
             }));
 
             templateLabel = new TextView(this);
-            templateLabel.setTextSize(15);
+            templateLabel.setTextSize(14);
             templateLabel.setTypeface(Typeface.DEFAULT_BOLD);
             templateLabel.setTextColor(0xFF2B2340);
             templateLabel.setGravity(Gravity.CENTER);
+            templateLabel.setOnClickListener(v -> {
+                if (drawingView.getMode() == DrawingView.Mode.TRACE && voice != null) {
+                    TraceCatalog.Item item = TraceCatalog.get(drawingView.getTemplateIndex());
+                    voice.speak(item.speechPrompt);
+                }
+            });
             subBar.addView(templateLabel, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -193,7 +224,7 @@ public class DrawingActivity extends Activity {
                 traceBar.setMax(100);
                 traceBar.setProgress(0);
                 LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
-                        UiUtils.dp(this, 88), UiUtils.dp(this, 12));
+                        UiUtils.dp(this, 82), UiUtils.dp(this, 12));
                 pblp.rightMargin = UiUtils.dp(this, 6);
                 subBar.addView(traceBar, pblp);
 
@@ -214,7 +245,7 @@ public class DrawingActivity extends Activity {
                         ? SceneTemplates.COLORING_COUNT : SceneTemplates.TRACE_COUNT;
                 int next = (drawingView.getTemplateIndex() + 1) % count;
                 drawingView.setTemplateIndex(next);
-                updateTemplateLabel();
+                updateTemplateLabel(true);
             }));
 
             root.addView(subBar, new LinearLayout.LayoutParams(
@@ -240,11 +271,19 @@ public class DrawingActivity extends Activity {
                 int stars = StorageHelper.addStars(this, 1);
                 sfx.playCelebration();
                 confetti.burst();
-                Toast.makeText(this, "Yay! Amazing tracing! \u2605 Total Stars: " + stars,
+                TraceCatalog.Item item = TraceCatalog.get(drawingView.getTemplateIndex());
+                if (voice != null) voice.speak("Awesome! You traced the " + item.title + "!");
+                Toast.makeText(this, "Yay! " + item.title + " complete! \u2605 Stars: " + stars,
                         Toast.LENGTH_SHORT).show();
             }
         });
         drawingView.configureSession(mode, templateIndex, preload);
+        if (startSymmetry != DrawingView.Symmetry.NONE) {
+            drawingView.setSymmetry(startSymmetry);
+            if (startSymmetry == DrawingView.Symmetry.RANGOLI_8) {
+                drawingView.setTool(DrawingView.Tool.RAINBOW);
+            }
+        }
         canvasFrame.addView(drawingView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -254,7 +293,7 @@ public class DrawingActivity extends Activity {
         canvasLp.bottomMargin = UiUtils.dp(this, 8);
         root.addView(canvasFrame, canvasLp);
 
-        if (templateLabel != null) updateTemplateLabel();
+        if (templateLabel != null) updateTemplateLabel(true);
 
         // --- BOTTOM TOOLKIT ---
         LinearLayout toolRowWrap = new LinearLayout(this);
@@ -268,10 +307,12 @@ public class DrawingActivity extends Activity {
         toolRow.setGravity(Gravity.CENTER_VERTICAL);
         toolScroll.addView(toolRow);
 
-        for (int i = 0; i < TOOLS.length; i++) {
+        String[] activeLabels = (mode == DrawingView.Mode.SCRATCH_OFF)
+                ? SCRATCH_TOOL_LABELS : TOOL_LABELS;
+        for (int i = 0; i < activeTools.length; i++) {
             final int idx = i;
             TextView chip = new TextView(this);
-            chip.setText(TOOL_LABELS[i]);
+            chip.setText(activeLabels[i]);
             chip.setTextSize(13);
             chip.setTypeface(Typeface.DEFAULT_BOLD);
             chip.setPadding(UiUtils.dp(this, 12), UiUtils.dp(this, 8),
@@ -385,6 +426,11 @@ public class DrawingActivity extends Activity {
 
         setContentView(outer);
         updateBgButton(0);
+        updateMirrorButton(drawingView.getSymmetry());
+        if (sessionMode == DrawingView.Mode.SCRATCH_OFF) {
+            paletteScroll.setVisibility(View.GONE);
+            stickerScroll.setVisibility(View.GONE);
+        }
         refreshToolChips();
         refreshColorSwatches();
         refreshSizeButtons();
@@ -393,10 +439,18 @@ public class DrawingActivity extends Activity {
 
     private void selectTool(int idx) {
         sfx.playPop();
-        DrawingView.Tool t = TOOLS[idx];
+        DrawingView.Tool t = activeTools[idx];
         drawingView.setTool(t);
-        paletteScroll.setVisibility(t == DrawingView.Tool.STICKER ? View.GONE : View.VISIBLE);
-        stickerScroll.setVisibility(t == DrawingView.Tool.STICKER ? View.VISIBLE : View.GONE);
+        if (t == DrawingView.Tool.STICKER) {
+            paletteScroll.setVisibility(View.GONE);
+            stickerScroll.setVisibility(View.VISIBLE);
+        } else if (sessionMode == DrawingView.Mode.SCRATCH_OFF) {
+            paletteScroll.setVisibility(View.GONE);
+            stickerScroll.setVisibility(View.GONE);
+        } else {
+            paletteScroll.setVisibility(View.VISIBLE);
+            stickerScroll.setVisibility(View.GONE);
+        }
         refreshToolChips();
     }
 
@@ -404,7 +458,7 @@ public class DrawingActivity extends Activity {
         DrawingView.Tool active = drawingView.getTool();
         for (int i = 0; i < toolChips.size(); i++) {
             TextView chip = toolChips.get(i);
-            boolean sel = (TOOLS[i] == active);
+            boolean sel = (activeTools[i] == active);
             if (sel) {
                 chip.setBackground(UiUtils.toyCard(this, 0xFFFF5C8D, 0xFFD9386B, 16));
                 chip.setTextColor(Color.WHITE);
@@ -451,26 +505,56 @@ public class DrawingActivity extends Activity {
         }
     }
 
-    private void updateTemplateLabel() {
+    private void updateMirrorButton(DrawingView.Symmetry sym) {
+        if (mirrorBtn == null) return;
+        if (sym == DrawingView.Symmetry.NONE) {
+            mirrorBtn.setText("Mirror: 1\u00D7");
+            mirrorBtn.setBackground(UiUtils.toyCard(this, 0xFFEDE9FE, 0xFFC4B5FD, 14));
+            mirrorBtn.setTextColor(0xFF5B21B6);
+        } else if (sym == DrawingView.Symmetry.MIRROR_X) {
+            mirrorBtn.setText("Mirror: 2\u00D7");
+            mirrorBtn.setBackground(UiUtils.toyCard(this, 0xFFDDD6FE, 0xFFA78BFA, 14));
+            mirrorBtn.setTextColor(0xFF4C1D95);
+        } else if (sym == DrawingView.Symmetry.KALEIDOSCOPE) {
+            mirrorBtn.setText("Mirror: 4\u00D7");
+            mirrorBtn.setBackground(UiUtils.toyCard(this, 0xFFE879F9, 0xFFC026D3, 14));
+            mirrorBtn.setTextColor(Color.WHITE);
+        } else {
+            mirrorBtn.setText("Rangoli: 8\u00D7");
+            mirrorBtn.setBackground(UiUtils.toyCard(this, 0xFFD946EF, 0xFFA21CAF, 14));
+            mirrorBtn.setTextColor(Color.WHITE);
+        }
+    }
+
+    private void updateTemplateLabel(boolean speakPrompt) {
         if (templateLabel == null) return;
         int idx = drawingView.getTemplateIndex();
         if (drawingView.getMode() == DrawingView.Mode.COLORING) {
             templateLabel.setText("Color: " + SceneTemplates.COLORING_NAMES[idx % SceneTemplates.COLORING_COUNT]);
         } else {
-            templateLabel.setText("Trace: " + SceneTemplates.TRACE_NAMES[idx % SceneTemplates.TRACE_COUNT]);
+            TraceCatalog.Item item = TraceCatalog.get(idx);
+            int catPos = TraceCatalog.indexInCategory(idx) + 1;
+            int catTotal = TraceCatalog.getCategoryCount(item.category);
+            templateLabel.setText(item.title + " (" + catPos + "/" + catTotal + ") \uD83D\uDD0A");
+            if (speakPrompt && voice != null) {
+                voice.speak(item.speechPrompt);
+            }
         }
     }
 
     private void confirmClear() {
         sfx.playPop();
+        boolean isScratch = (sessionMode == DrawingView.Mode.SCRATCH_OFF);
         new AlertDialog.Builder(this)
-                .setTitle("Start Fresh?")
-                .setMessage("Clear this drawing and start a new masterpiece?")
-                .setPositiveButton("Clear", (d, w) -> {
+                .setTitle(isScratch ? "Re-coat Scratch Card?" : "Start Fresh?")
+                .setMessage(isScratch
+                        ? "Cover the card with fresh foil to scratch a new rainbow?"
+                        : "Clear this drawing and start a new masterpiece?")
+                .setPositiveButton(isScratch ? "Re-coat" : "Clear", (d, w) -> {
                     sfx.playClear();
                     drawingView.clearCanvas();
                 })
-                .setNegativeButton("Keep Drawing", null)
+                .setNegativeButton(isScratch ? "Keep Scratching" : "Keep Drawing", null)
                 .show();
     }
 
@@ -495,6 +579,16 @@ public class DrawingActivity extends Activity {
     }
 
     private void updateBgButton(int bgIdx) {
+        if (sessionMode == DrawingView.Mode.SCRATCH_OFF) {
+            String[] foilNames = {"Foil: Classic", "Foil: Pastel", "Foil: Aurora", "Foil: Silver"};
+            int[] fills = {0xFF17152B, 0xFF4A2559, 0xFF0F3D42, 0xFF334155};
+            int[] lips = {0xFF0B0A18, 0xFF2E1A3B, 0xFF072326, 0xFF1E293B};
+            int i = Math.max(0, Math.min(foilNames.length - 1, bgIdx));
+            bgBtn.setText(foilNames[i]);
+            bgBtn.setBackground(UiUtils.toyCard(this, fills[i], lips[i], 14));
+            bgBtn.setTextColor(Color.WHITE);
+            return;
+        }
         String[] names = {"Paper: White", "Paper: Cream", "Paper: Sky", "Paper: Night"};
         int[] fills = {0xFFFFFFFF, 0xFFFFF3C4, 0xFFD9F0FF, 0xFF2B2340};
         int[] lips = {0xFFD6CEE8, 0xFFE5C97B, 0xFF93C5FD, 0xFF151226};
@@ -536,6 +630,7 @@ public class DrawingActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (voice != null) voice.release();
         if (sfx != null) sfx.release();
     }
 

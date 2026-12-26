@@ -21,11 +21,7 @@ public final class SceneTemplates {
             "Rocket", "Dino", "House", "Fish", "Cat", "Butterfly"
     };
 
-    public static final int TRACE_COUNT = 8;
-    public static final String[] TRACE_NAMES = {
-            "Star", "Heart", "Triangle", "Letter A", "Letter B",
-            "Number 1", "Number 2", "Number 3"
-    };
+    public static final int TRACE_COUNT = TraceCatalog.TOTAL_COUNT;
 
     private SceneTemplates() {}
 
@@ -306,73 +302,7 @@ public final class SceneTemplates {
     }
 
     public static Path buildTracePath(int traceIndex, float w, float h) {
-        float s = Math.min(w, h) * 0.36f;
-        float cx = w * 0.5f;
-        float cy = h * 0.52f;
-        Path path = new Path();
-
-        switch (traceIndex % TRACE_COUNT) {
-            case 0: // Star
-                StickerRenderer.buildStarPath(path, cx, cy, s * 0.98f, s * 0.44f, 5);
-                break;
-            case 1: // Heart
-                path.moveTo(cx, cy + s * 0.85f);
-                path.cubicTo(cx - s * 1.15f, cy + s * 0.12f, cx - s * 0.96f, cy - s * 0.85f,
-                        cx, cy - s * 0.28f);
-                path.cubicTo(cx + s * 0.96f, cy - s * 0.85f, cx + s * 1.15f, cy + s * 0.12f,
-                        cx, cy + s * 0.85f);
-                path.close();
-                break;
-            case 2: // Triangle
-                path.moveTo(cx, cy - s * 0.85f);
-                path.lineTo(cx + s * 0.90f, cy + s * 0.72f);
-                path.lineTo(cx - s * 0.90f, cy + s * 0.72f);
-                path.close();
-                break;
-            case 3: // Letter A
-                path.moveTo(cx - s * 0.68f, cy + s * 0.82f);
-                path.lineTo(cx, cy - s * 0.88f);
-                path.lineTo(cx + s * 0.68f, cy + s * 0.82f);
-                path.moveTo(cx - s * 0.38f, cy + s * 0.14f);
-                path.lineTo(cx + s * 0.38f, cy + s * 0.14f);
-                break;
-            case 4: // Letter B
-                path.moveTo(cx - s * 0.42f, cy - s * 0.82f);
-                path.lineTo(cx - s * 0.42f, cy + s * 0.82f);
-                path.moveTo(cx - s * 0.42f, cy - s * 0.82f);
-                path.cubicTo(cx + s * 0.56f, cy - s * 0.82f, cx + s * 0.56f, cy - s * 0.04f,
-                        cx - s * 0.42f, cy - s * 0.04f);
-                path.cubicTo(cx + s * 0.68f, cy - s * 0.04f, cx + s * 0.68f, cy + s * 0.82f,
-                        cx - s * 0.42f, cy + s * 0.82f);
-                break;
-            case 5: // Number 1
-                path.moveTo(cx - s * 0.30f, cy - s * 0.42f);
-                path.lineTo(cx + s * 0.05f, cy - s * 0.84f);
-                path.lineTo(cx + s * 0.05f, cy + s * 0.82f);
-                path.moveTo(cx - s * 0.40f, cy + s * 0.82f);
-                path.lineTo(cx + s * 0.46f, cy + s * 0.82f);
-                break;
-            case 6: // Number 2
-                path.moveTo(cx - s * 0.50f, cy - s * 0.34f);
-                path.cubicTo(cx - s * 0.48f, cy - s * 0.96f, cx + s * 0.60f, cy - s * 0.94f,
-                        cx + s * 0.48f, cy - s * 0.22f);
-                path.cubicTo(cx + s * 0.38f, cy + s * 0.22f, cx - s * 0.30f, cy + s * 0.52f,
-                        cx - s * 0.56f, cy + s * 0.82f);
-                path.lineTo(cx + s * 0.58f, cy + s * 0.82f);
-                break;
-            default: // Number 3
-                path.moveTo(cx - s * 0.46f, cy - s * 0.48f);
-                path.cubicTo(cx - s * 0.30f, cy - s * 0.96f, cx + s * 0.62f, cy - s * 0.86f,
-                        cx + s * 0.42f, cy - s * 0.28f);
-                path.cubicTo(cx + s * 0.30f, cy - s * 0.06f, cx - s * 0.05f, cy - s * 0.02f,
-                        cx - s * 0.05f, cy - s * 0.02f);
-                path.cubicTo(cx + s * 0.62f, cy + s * 0.02f, cx + s * 0.66f, cy + s * 0.88f,
-                        cx - s * 0.14f, cy + s * 0.84f);
-                path.cubicTo(cx - s * 0.40f, cy + s * 0.82f, cx - s * 0.52f, cy + s * 0.64f,
-                        cx - s * 0.52f, cy + s * 0.52f);
-                break;
-        }
-        return path;
+        return TraceCatalog.buildPath(traceIndex, w, h);
     }
 
     public static List<float[]> sampleTraceCheckpoints(Path path, int targetCount) {
@@ -423,6 +353,15 @@ public final class SceneTemplates {
                 dot.setColor(darkBg ? 0x66FFC93C : 0x88FF8A3D);
                 canvas.drawCircle(pt[0], pt[1], 6f, dot);
             }
+        }
+
+        // Highlight the starting dot clearly so kids know where to begin
+        if (!checkpoints.isEmpty() && hitFlags.length > 0 && !hitFlags[0]) {
+            float[] start = checkpoints.get(0);
+            dot.setColor(0xFF22C55E);
+            canvas.drawCircle(start[0], start[1], 15f, dot);
+            dot.setColor(Color.WHITE);
+            canvas.drawCircle(start[0], start[1], 6f, dot);
         }
     }
 }

@@ -5,32 +5,36 @@ A cheerful, tactile, zero-dependency native Android drawing game built for kids 
 ## Features
 - **Free Draw** — Blank sketchbook for open-ended creativity.
 - **Coloring Fun** — 6 vector coloring pages (*Rocket, Dino, House, Fish, Cat, Butterfly*) rendered freshly on top with high-contrast outlines (black with a subtle white halo on light paper; white on Night) so lines stay sharp over any color and guide flood-fill cleanly.
-- **Trace & Learn** — 8 dotted tracing challenges (*Star, Heart, Triangle, Letter A, Letter B, Number 1, Number 2, Number 3*) with live percentage tracking, glowing checkpoints, confetti bursts, and earned stars.
+- **Trace & Learn (42 Packs)** — Tabbed picker with **Shapes (6)**, **Full A–Z Letters (26)**, and **0–9 Numbers (10)**, start-dot hint, live percentage tracking, glowing checkpoints, confetti bursts, earned stars, and built-in Android `TextToSpeech` voice prompts (tap the title to replay!).
+- **Scratch Art (Rainbow Foil Mode)** — Dark starry scratch coat hiding a shimmering rainbow gradient underneath; drag to reveal rainbow lines or star-shaped cutouts (**Star Cut**), switch between 4 foil themes (**Classic, Pastel, Aurora, Silver**), stamp stickers, or tap **Re-coat** to start fresh!
 - **My Gallery** — Save drawings internally (re-open to keep painting or delete) and export PNGs to `Pictures/DoodleSplash` via scoped `MediaStore`.
 - **7 Playful Tools** — Crayon, Rainbow Magic, Neon Glow (works on both light paper and Night chalkboard without auto-switching backgrounds), Sparkle/Glitter, Paint Bucket (BFS scanline flood-fill respecting coloring outlines), Eraser, and 10 scalable vector **Stickers** (*Star, Heart, Smile, Sun, Cloud, Flower, Paw, Butterfly, Crown, Rocket*).
-- **Symmetry / Kaleidoscope Mode** — Toggle between `1×`, `2× Mirror`, and `4× Magic` drawing.
+- **Symmetry & 8× Rangoli Mode** — Toggle between `1×`, `2× Mirror`, `4× Magic`, and **`8× Rangoli`** radial mandala symmetry (with its own quick-launch home card and delicate radial guide lines — works with Scratch Art too!).
 - **Paper Backgrounds** — White Paper, Cream Sketchpad (with subtle polka dots), Sky Pastel, and Night Chalkboard, accessible from an always-visible **Paper** pill button.
 - **Android 15+ Edge-to-Edge Safe** — Proper `WindowInsets` padding and light system bar icons across all screens so the status bar, notch, and bottom navigation bar never overlap controls.
-- **Undo / Redo**, **Clear Confirmation**, **12-color palette**, **3 brush sizes**, **Confetti celebrations**, and **synthesized PCM sound effects** with mute toggle.
+- **Undo / Redo**, **Clear / Re-coat Confirmation**, **12-color palette**, **3 brush sizes**, **Confetti celebrations**, and **synthesized PCM sound effects** with mute toggle.
 
 ## Project Structure
 ```text
 DoodleSplash/
+├── .github/workflows/android-release.yml # Automated APK build & GitHub Release workflow
 ├── app/
 │   ├── build.gradle
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/doodlesplash/kids/
-│       │   ├── MainActivity.java        # Animated home screen & template picker
-│       │   ├── DrawingActivity.java     # Studio UI, tools, palette, stickers, trace bar
+│       │   ├── MainActivity.java        # Animated 2x3 home screen & tabbed template pickers
+│       │   ├── DrawingActivity.java     # Studio UI, tools, palette, stickers, trace bar, TTS
 │       │   ├── GalleryActivity.java     # Local gallery grid
-│       │   ├── DrawingView.java         # Custom Canvas engine, brushes, flood fill, undo/redo
-│       │   ├── SceneTemplates.java      # 6 coloring pages & 8 trace challenges
+│       │   ├── DrawingView.java         # Custom Canvas engine, Scratch Art, 8x Rangoli, flood fill
+│       │   ├── SceneTemplates.java      # 6 coloring pages & trace guide rendering
+│       │   ├── TraceCatalog.java        # Full Shapes (6), A-Z (26), and 0-9 (10) trace vectors
+│       │   ├── VoiceHelper.java         # Android TextToSpeech voice prompt wrapper
 │       │   ├── StickerRenderer.java     # 10 vector stickers
 │       │   ├── SoundEffects.java        # Zero-asset PCM AudioTrack sound synth
 │       │   ├── StorageHelper.java       # Internal gallery, MediaStore export, stars
 │       │   ├── ConfettiOverlay.java     # Celebration particles
-│       │   └── UiUtils.java             # Chunky toy button drawables & bounce animations
+│       │   └── UiUtils.java             # Toy button drawables, bounce animations, WindowInsets
 │       └── res/
 │           ├── drawable/ic_launcher.xml
 │           └── values/{colors,strings,styles}.xml
