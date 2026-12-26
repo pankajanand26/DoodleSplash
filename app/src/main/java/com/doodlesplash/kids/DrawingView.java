@@ -130,6 +130,8 @@ public class DrawingView extends View {
     // Trace & Learn state
     private Path tracePath;
     private List<float[]> traceCheckpoints = new ArrayList<>();
+    private int[] traceContourIds = new int[0];
+    private int traceContourCount = 0;
     private boolean[] traceHits = new boolean[0];
     private boolean traceCelebrated = false;
     private OnTraceProgressListener traceListener;
@@ -312,13 +314,19 @@ public class DrawingView extends View {
 
         if (mode == Mode.TRACE) {
             tracePath = SceneTemplates.buildTracePath(templateIndex, w, h);
-            traceCheckpoints = SceneTemplates.sampleTraceCheckpoints(tracePath, 42);
+            SceneTemplates.TraceSample sample =
+                    SceneTemplates.sampleTraceCheckpointsWithContours(tracePath, 72);
+            traceCheckpoints = sample.points;
+            traceContourIds = sample.contourIds;
+            traceContourCount = sample.contourCount;
             traceHits = new boolean[traceCheckpoints.size()];
             traceCelebrated = false;
             if (traceListener != null) traceListener.onProgress(0, false);
         } else {
             tracePath = null;
             traceCheckpoints.clear();
+            traceContourIds = new int[0];
+            traceContourCount = 0;
             traceHits = new boolean[0];
         }
     }
@@ -996,7 +1004,11 @@ public class DrawingView extends View {
 
     private void checkTraceHit(float x, float y) {
         if (mode != Mode.TRACE || traceCheckpoints.isEmpty()) return;
-        float hitRadius = Math.max(38f, brushSizePx * 1.7f);
+        if (tool == Tool.ERASER || tool == Tool.STICKER || tool == Tool.BUCKET) return;
+
+        // Shape-proportional hit radius (never balloons with Big brush size!)
+        float minDim = Math.min(getWidth(), getHeight());
+        float hitRadius = Math.max(22f, Math.min(44f, minDim * 0.036f));
         float hitRadiusSq = hitRadius * hitRadius;
         int hits = 0;
         boolean newlyHit = false;
@@ -1015,16 +1027,44 @@ public class DrawingView extends View {
             }
         }
         if (newlyHit && traceListener != null) {
-            int pct = Math.min(100, Math.round((hits * 100f) / traceCheckpoints.size()));
+            int rawPct = Math.round((hits * 100f) / traceCheckpoints.size());
+            boolean allContoursDone = areAllContoursTraced();
             boolean completedNow = false;
-            if (pct >= 78 && !traceCelebrated) {
+            int displayPct;
+
+            if (rawPct >= 92 && allContoursDone && !traceCelebrated) {
                 traceCelebrated = true;
                 completedNow = true;
-                pct = 100;
+                displayPct = 100;
                 for (int i = 0; i < traceHits.length; i++) traceHits[i] = true;
+            } else {
+                displayPct = traceCelebrated ? 100 : Math.min(99, rawPct);
             }
-            traceListener.onProgress(pct, completedNow);
+            traceListener.onProgress(displayPct, completedNow);
         }
+    }
+
+    private boolean areAllContoursTraced() {
+        if (traceContourCount <= 1 || traceContourIds.length != traceCheckpoints.size()) {
+            return true;
+        }
+        int[] totalPerContour = new int[traceContourCount];
+        int[] hitPerContour = new int[traceContourCount];
+        for (int i = 0; i < traceContourIds.length; i++) {
+            int c = traceContourIds[i];
+            if (c >= 0 && c < traceContourCount) {
+                totalPerContour[c]++;
+                if (traceHits[i]) hitPerContour[c]++;
+            }
+        }
+        for (int c = 0; c < traceContourCount; c++) {
+            if (totalPerContour[c] == 0) continue;
+            // Require at least 80% of every individual stroke/contour to be traced
+            if (hitPerContour[c] * 100 < totalPerContour[c] * 80) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

@@ -517,27 +517,72 @@ public final class SceneTemplates {
         return TraceCatalog.buildPath(traceIndex, w, h);
     }
 
+    public static final class TraceSample {
+        public final List<float[]> points;
+        public final int[] contourIds;
+        public final int contourCount;
+
+        public TraceSample(List<float[]> points, int[] contourIds, int contourCount) {
+            this.points = points;
+            this.contourIds = contourIds;
+            this.contourCount = contourCount;
+        }
+    }
+
     public static List<float[]> sampleTraceCheckpoints(Path path, int targetCount) {
+        return sampleTraceCheckpointsWithContours(path, targetCount).points;
+    }
+
+    /**
+     * Samples checkpoints evenly along every contour (always including each
+     * contour's start and exact end) and records each checkpoint's contour ID
+     * so multi-stroke letters/numbers cannot finish while a stroke is skipped.
+     */
+    public static TraceSample sampleTraceCheckpointsWithContours(Path path, int targetCount) {
         List<float[]> points = new ArrayList<>();
+        List<Integer> contours = new ArrayList<>();
         PathMeasure pm = new PathMeasure(path, false);
         float totalLen = 0f;
+        int contourCount = 0;
         do {
-            totalLen += pm.getLength();
+            float len = pm.getLength();
+            if (len > 1f) {
+                totalLen += len;
+                contourCount++;
+            }
         } while (pm.nextContour());
 
-        if (totalLen <= 0f) return points;
+        if (totalLen <= 0f || contourCount == 0) {
+            return new TraceSample(points, new int[0], 0);
+        }
 
         float step = Math.max(8f, totalLen / targetCount);
         pm.setPath(path, false);
         float[] pos = new float[2];
+        int cIdx = 0;
         do {
             float len = pm.getLength();
-            for (float d = 0f; d <= len; d += step) {
+            if (len <= 1f) continue;
+
+            float lastD = -1f;
+            for (float d = 0f; d < len; d += step) {
                 pm.getPosTan(d, pos, null);
                 points.add(new float[]{pos[0], pos[1]});
+                contours.add(cIdx);
+                lastD = d;
             }
+            // Always include the exact end of every contour so stroke tips count!
+            if (len - lastD > 1f) {
+                pm.getPosTan(len, pos, null);
+                points.add(new float[]{pos[0], pos[1]});
+                contours.add(cIdx);
+            }
+            cIdx++;
         } while (pm.nextContour());
-        return points;
+
+        int[] contourIds = new int[contours.size()];
+        for (int i = 0; i < contours.size(); i++) contourIds[i] = contours.get(i);
+        return new TraceSample(points, contourIds, cIdx);
     }
 
     public static void drawTraceGuide(Canvas canvas, Path path, List<float[]> checkpoints,
@@ -553,6 +598,7 @@ public final class SceneTemplates {
 
         Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
         dot.setStyle(Paint.Style.FILL);
+        int nextUnHit = -1;
         for (int i = 0; i < checkpoints.size(); i++) {
             float[] pt = checkpoints.get(i);
             boolean hit = (i < hitFlags.length) && hitFlags[i];
@@ -562,14 +608,15 @@ public final class SceneTemplates {
                 dot.setColor(Color.WHITE);
                 canvas.drawCircle(pt[0], pt[1], 4f, dot);
             } else {
+                if (nextUnHit == -1) nextUnHit = i;
                 dot.setColor(darkBg ? 0x66FFC93C : 0x88FF8A3D);
                 canvas.drawCircle(pt[0], pt[1], 6f, dot);
             }
         }
 
-        // Highlight the starting dot clearly so kids know where to begin
-        if (!checkpoints.isEmpty() && hitFlags.length > 0 && !hitFlags[0]) {
-            float[] start = checkpoints.get(0);
+        // Highlight the next un-traced dot clearly so kids know where to go next!
+        if (nextUnHit >= 0) {
+            float[] start = checkpoints.get(nextUnHit);
             dot.setColor(0xFF22C55E);
             canvas.drawCircle(start[0], start[1], 15f, dot);
             dot.setColor(Color.WHITE);
