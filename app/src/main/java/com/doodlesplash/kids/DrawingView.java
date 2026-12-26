@@ -39,14 +39,25 @@ public class DrawingView extends View {
     }
 
     public enum Symmetry {
-        NONE, MIRROR_X, KALEIDOSCOPE, RANGOLI_8
+        NONE, MIRROR_X, KALEIDOSCOPE, RANGOLI_6, RANGOLI_8
     }
 
     public interface OnTraceProgressListener {
         void onProgress(int percent, boolean completedNow);
     }
 
+    public interface OnScratchProgressListener {
+        void onProgress(int percent, boolean milestone50, boolean milestone80);
+    }
+
+    private static final class ScratchSpark {
+        float x, y, vx, vy, size, angle, vAngle, life, maxLife;
+        int color;
+        int kind; // 0=foil flake, 1=rainbow star, 2=glow dot
+    }
+
     private static final int MAX_HISTORY = 14;
+    private static final int MAX_SPARKS = 140;
     private static final int[] BG_COLORS = {
             0xFFFFFFFF, // Pure white paper
             0xFFFFF8E7, // Warm cream sketchpad
@@ -59,13 +70,24 @@ public class DrawingView extends View {
             0xFF0F292E, // Emerald night foil
             0xFF262A36  // Silver slate foil
     };
-    private static final double[] RANGOLI_COS = new double[8];
-    private static final double[] RANGOLI_SIN = new double[8];
+    private static final int[] SCRATCH_SPARK_COLORS = {
+            0xFFFF3B6B, 0xFFFFC93C, 0xFF4ADE80, 0xFF38BDF8,
+            0xFFC084FC, 0xFFFFFFFF, 0xFFFF8A3D
+    };
+    private static final double[] RANGOLI6_COS = new double[6];
+    private static final double[] RANGOLI6_SIN = new double[6];
+    private static final double[] RANGOLI8_COS = new double[8];
+    private static final double[] RANGOLI8_SIN = new double[8];
     static {
+        for (int i = 0; i < 6; i++) {
+            double a = i * (Math.PI / 3.0);
+            RANGOLI6_COS[i] = Math.cos(a);
+            RANGOLI6_SIN[i] = Math.sin(a);
+        }
         for (int i = 0; i < 8; i++) {
             double a = i * (Math.PI / 4.0);
-            RANGOLI_COS[i] = Math.cos(a);
-            RANGOLI_SIN[i] = Math.sin(a);
+            RANGOLI8_COS[i] = Math.cos(a);
+            RANGOLI8_SIN[i] = Math.sin(a);
         }
     }
 
@@ -94,6 +116,7 @@ public class DrawingView extends View {
     private final Paint guideLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bitmapPaint = new Paint(Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint sparkFxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Path activePath = new Path();
     private final Path tempStar = new Path();
@@ -110,6 +133,21 @@ public class DrawingView extends View {
     private boolean[] traceHits = new boolean[0];
     private boolean traceCelebrated = false;
     private OnTraceProgressListener traceListener;
+
+    // Scratch-Off joyful animation & progress state
+    private final List<ScratchSpark> scratchSparks = new ArrayList<>();
+    private float[] twinkleX = new float[0];
+    private float[] twinkleY = new float[0];
+    private float[] twinklePhase = new float[0];
+    private long lastFxFrameNs = 0L;
+    private long lastScratchMeasureMs = 0L;
+    private float shimmerPhase = 0f;
+    private boolean recoatAnimating = false;
+    private float recoatProgress = 0f;
+    private boolean scratchMilestone50 = false;
+    private boolean scratchMilestone80 = false;
+    private OnScratchProgressListener scratchListener;
+
     private SoundEffects soundEffects;
 
     public DrawingView(Context context) {
@@ -150,11 +188,18 @@ public class DrawingView extends View {
         this.traceListener = listener;
     }
 
+    public void setOnScratchProgressListener(OnScratchProgressListener listener) {
+        this.scratchListener = listener;
+    }
+
     public void configureSession(Mode mode, int templateIndex, Bitmap preload) {
         this.mode = mode;
         this.templateIndex = templateIndex;
         this.initialLoadBitmap = preload;
         this.traceCelebrated = false;
+        this.scratchMilestone50 = false;
+        this.scratchMilestone80 = false;
+        this.scratchSparks.clear();
         if (getWidth() > 0 && getHeight() > 0) {
             rebuildBuffers(getWidth(), getHeight());
             invalidate();
@@ -190,10 +235,25 @@ public class DrawingView extends View {
     public Symmetry cycleSymmetry() {
         if (symmetry == Symmetry.NONE) symmetry = Symmetry.MIRROR_X;
         else if (symmetry == Symmetry.MIRROR_X) symmetry = Symmetry.KALEIDOSCOPE;
-        else if (symmetry == Symmetry.KALEIDOSCOPE) symmetry = Symmetry.RANGOLI_8;
+        else if (symmetry == Symmetry.KALEIDOSCOPE) symmetry = Symmetry.RANGOLI_6;
+        else if (symmetry == Symmetry.RANGOLI_6) symmetry = Symmetry.RANGOLI_8;
         else symmetry = Symmetry.NONE;
         invalidate();
         return symmetry;
+    }
+
+    private int radialCount() {
+        if (symmetry == Symmetry.RANGOLI_6) return 6;
+        if (symmetry == Symmetry.RANGOLI_8) return 8;
+        return 0;
+    }
+
+    private double[] radialCos() {
+        return (symmetry == Symmetry.RANGOLI_6) ? RANGOLI6_COS : RANGOLI8_COS;
+    }
+
+    private double[] radialSin() {
+        return (symmetry == Symmetry.RANGOLI_6) ? RANGOLI6_SIN : RANGOLI8_SIN;
     }
 
     public int cycleBackground() {
@@ -304,6 +364,17 @@ public class DrawingView extends View {
                 rc.drawCircle(sx, sy, sr * 0.55f, shimmer);
             }
         }
+
+        // Animated twinkle stars drifting over revealed rainbow areas
+        int twinkleCount = 18;
+        twinkleX = new float[twinkleCount];
+        twinkleY = new float[twinkleCount];
+        twinklePhase = new float[twinkleCount];
+        for (int i = 0; i < twinkleCount; i++) {
+            twinkleX[i] = r.nextFloat() * w;
+            twinkleY[i] = r.nextFloat() * h;
+            twinklePhase[i] = r.nextFloat() * (float) (Math.PI * 2.0);
+        }
     }
 
     private void fillScratchFoil(Canvas c, int w, int h) {
@@ -379,6 +450,13 @@ public class DrawingView extends View {
         pushUndoSnapshot();
         if (mode == Mode.SCRATCH_OFF) {
             fillScratchFoil(drawCanvas, drawBitmap.getWidth(), drawBitmap.getHeight());
+            scratchMilestone50 = false;
+            scratchMilestone80 = false;
+            scratchSparks.clear();
+            recoatAnimating = true;
+            recoatProgress = 0f;
+            lastFxFrameNs = System.nanoTime();
+            if (scratchListener != null) scratchListener.onProgress(0, false, false);
         } else {
             drawCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
         }
@@ -414,10 +492,17 @@ public class DrawingView extends View {
         super.onDraw(canvas);
         int w = getWidth();
         int h = getHeight();
+        boolean needsNextFrame = false;
 
-        // Background sheet (or hidden rainbow layer in Scratch-Off mode)
+        long nowNs = System.nanoTime();
+        float dt = (lastFxFrameNs == 0L) ? 0.016f : Math.min(0.05f, (nowNs - lastFxFrameNs) / 1e9f);
+        lastFxFrameNs = nowNs;
+
+        // Background sheet (or hidden animated rainbow layer in Scratch-Off mode)
         if (mode == Mode.SCRATCH_OFF && scratchRainbowBitmap != null) {
             canvas.drawBitmap(scratchRainbowBitmap, 0, 0, bitmapPaint);
+            drawRainbowShimmerAndTwinkles(canvas, w, h, dt);
+            needsNextFrame = true;
         } else {
             canvas.drawColor(BG_COLORS[bgIndex]);
 
@@ -451,17 +536,21 @@ public class DrawingView extends View {
                     canvas, templateIndex, w, h, isDarkBackground());
         }
 
-        // Symmetry guide lines
+        // Symmetry guide lines (1x, 2x, 4x, 6x Rangoli, 8x Rangoli)
         if (symmetry != Symmetry.NONE) {
             guideLinePaint.setColor(isDarkBackground() ? 0x55FFFFFF : 0x448B5CF6);
             guideLinePaint.setPathEffect(new DashPathEffect(new float[]{12f, 12f}, 0f));
-            if (symmetry == Symmetry.RANGOLI_8) {
+            int rad = radialCount();
+            if (rad > 0) {
                 float cx = w * 0.5f;
                 float cy = h * 0.5f;
                 float maxR = (float) Math.hypot(cx, cy);
-                for (int i = 0; i < 4; i++) {
-                    float dx = (float) (RANGOLI_COS[i] * maxR);
-                    float dy = (float) (RANGOLI_SIN[i] * maxR);
+                double[] cos = radialCos();
+                double[] sin = radialSin();
+                int diameters = rad / 2;
+                for (int i = 0; i < diameters; i++) {
+                    float dx = (float) (cos[i] * maxR);
+                    float dy = (float) (sin[i] * maxR);
                     canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, guideLinePaint);
                 }
                 // Delicate center lotus guide dot
@@ -480,6 +569,174 @@ public class DrawingView extends View {
             }
             guideLinePaint.setPathEffect(null);
         }
+
+        // Joyful flying foil flakes & rainbow sparkle particles
+        if (!scratchSparks.isEmpty()) {
+            drawScratchSparks(canvas, dt);
+            needsNextFrame = true;
+        }
+
+        // Playful golden sparkle curtain wipe on Re-coat
+        if (recoatAnimating) {
+            recoatProgress += dt * 2.3f;
+            float sweepY = Math.min(1f, recoatProgress) * (h + 80f) - 40f;
+            sparkFxPaint.setStyle(Paint.Style.FILL);
+            sparkFxPaint.setShader(new LinearGradient(
+                    0, sweepY - 50f, 0, sweepY + 30f,
+                    new int[]{0x00FFC93C, 0xCCFFFFFF, 0xCCFFC93C, 0x00FFC93C},
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, sweepY - 50f, w, sweepY + 30f, sparkFxPaint);
+            sparkFxPaint.setShader(null);
+            // Sparkle crest dots along the wipe bar
+            for (int i = 0; i < 9; i++) {
+                float sx = (i + 0.5f) * (w / 9f);
+                float sy = sweepY + (float) Math.sin(recoatProgress * 14f + i) * 10f;
+                sparkFxPaint.setColor(SCRATCH_SPARK_COLORS[i % SCRATCH_SPARK_COLORS.length]);
+                sparkFxPaint.setAlpha((int) (255 * Math.max(0f, 1f - recoatProgress)));
+                StickerRenderer.buildStarPath(tempStar, sx, sy, 14f, 6f, 4);
+                canvas.drawPath(tempStar, sparkFxPaint);
+            }
+            sparkFxPaint.setAlpha(255);
+            if (recoatProgress >= 1f) {
+                recoatAnimating = false;
+                recoatProgress = 0f;
+            } else {
+                needsNextFrame = true;
+            }
+        }
+
+        if (needsNextFrame) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    private void drawRainbowShimmerAndTwinkles(Canvas canvas, int w, int h, float dt) {
+        shimmerPhase += dt;
+        // Soft diagonal light sheen slowly drifting behind the foil
+        float bandX = ((shimmerPhase * 0.22f) % 1.8f - 0.4f) * w;
+        sparkFxPaint.setStyle(Paint.Style.FILL);
+        sparkFxPaint.setShader(new LinearGradient(
+                bandX - 110f, 0, bandX + 110f, h * 0.65f,
+                new int[]{0x00FFFFFF, 0x44FFFFFF, 0x00FFFFFF},
+                null, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, w, h, sparkFxPaint);
+        sparkFxPaint.setShader(null);
+
+        // Pulsing twinkling starlight over the rainbow
+        for (int i = 0; i < twinkleX.length; i++) {
+            float pulse = 0.5f + 0.5f * (float) Math.sin(shimmerPhase * 3.4f + twinklePhase[i]);
+            if (pulse > 0.35f) {
+                float r = 6f + pulse * 10f;
+                sparkFxPaint.setColor(Color.WHITE);
+                sparkFxPaint.setAlpha((int) (pulse * 190));
+                StickerRenderer.buildStarPath(tempStar, twinkleX[i], twinkleY[i], r, r * 0.38f, 4);
+                canvas.drawPath(tempStar, sparkFxPaint);
+            }
+        }
+        sparkFxPaint.setAlpha(255);
+    }
+
+    private void spawnScratchSparks(float cx, float cy, int count) {
+        if (mode != Mode.SCRATCH_OFF) return;
+        for (int i = 0; i < count; i++) {
+            if (scratchSparks.size() >= MAX_SPARKS) {
+                scratchSparks.remove(0);
+            }
+            ScratchSpark s = new ScratchSpark();
+            s.x = cx + (random.nextFloat() - 0.5f) * 20f;
+            s.y = cy + (random.nextFloat() - 0.5f) * 20f;
+            double ang = random.nextDouble() * Math.PI * 2.0;
+            float speed = 90f + random.nextFloat() * 240f;
+            s.vx = (float) Math.cos(ang) * speed;
+            s.vy = (float) Math.sin(ang) * speed - 95f;
+            s.size = 7f + random.nextFloat() * 11f;
+            s.angle = random.nextFloat() * 360f;
+            s.vAngle = (random.nextFloat() - 0.5f) * 460f;
+            s.life = 0f;
+            s.maxLife = 0.45f + random.nextFloat() * 0.45f;
+            s.kind = random.nextInt(3);
+            if (s.kind == 0) {
+                // Shiny metallic foil flake
+                s.color = (random.nextBoolean()) ? 0xFFE2E8F0 : 0xFFFFE066;
+            } else {
+                s.color = SCRATCH_SPARK_COLORS[random.nextInt(SCRATCH_SPARK_COLORS.length)];
+            }
+            scratchSparks.add(s);
+        }
+    }
+
+    private void drawScratchSparks(Canvas canvas, float dt) {
+        sparkFxPaint.setStyle(Paint.Style.FILL);
+        for (int i = scratchSparks.size() - 1; i >= 0; i--) {
+            ScratchSpark s = scratchSparks.get(i);
+            s.life += dt;
+            if (s.life >= s.maxLife) {
+                scratchSparks.remove(i);
+                continue;
+            }
+            s.vy += 420f * dt;
+            s.vx *= (1f - 1.5f * dt);
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            s.angle += s.vAngle * dt;
+
+            float t = s.life / s.maxLife;
+            float alpha = Math.max(0f, 1f - t);
+            float scale = 1f - 0.45f * t;
+            sparkFxPaint.setColor(s.color);
+            sparkFxPaint.setAlpha((int) (alpha * 255));
+
+            canvas.save();
+            canvas.translate(s.x, s.y);
+            canvas.rotate(s.angle);
+            float sz = s.size * scale;
+            if (s.kind == 0) {
+                canvas.drawRoundRect(-sz * 0.65f, -sz * 0.30f, sz * 0.65f, sz * 0.30f,
+                        3f, 3f, sparkFxPaint);
+            } else if (s.kind == 1) {
+                StickerRenderer.buildStarPath(tempStar, 0, 0, sz * 0.9f, sz * 0.38f, 4);
+                canvas.drawPath(tempStar, sparkFxPaint);
+            } else {
+                canvas.drawCircle(0, 0, sz * 0.48f, sparkFxPaint);
+            }
+            canvas.restore();
+        }
+        sparkFxPaint.setAlpha(255);
+    }
+
+    private void checkScratchProgress(boolean force) {
+        if (mode != Mode.SCRATCH_OFF || drawBitmap == null || scratchListener == null) return;
+        long now = System.currentTimeMillis();
+        if (!force && now - lastScratchMeasureMs < 140L) return;
+        lastScratchMeasureMs = now;
+
+        int w = drawBitmap.getWidth();
+        int h = drawBitmap.getHeight();
+        int cols = 20;
+        int rows = 20;
+        int revealed = 0;
+        int total = cols * rows;
+        for (int r = 0; r < rows; r++) {
+            int y = ((r * 2 + 1) * h) / (rows * 2);
+            for (int c = 0; c < cols; c++) {
+                int x = ((c * 2 + 1) * w) / (cols * 2);
+                if (Color.alpha(drawBitmap.getPixel(x, y)) < 128) {
+                    revealed++;
+                }
+            }
+        }
+        int pct = Math.min(100, Math.round((revealed * 100f) / total));
+        boolean hit50 = false;
+        boolean hit80 = false;
+        if (pct >= 50 && !scratchMilestone50) {
+            scratchMilestone50 = true;
+            hit50 = true;
+        }
+        if (pct >= 80 && !scratchMilestone80) {
+            scratchMilestone80 = true;
+            hit80 = true;
+        }
+        scratchListener.onProgress(pct, hit50, hit80);
     }
 
     @Override
@@ -513,6 +770,7 @@ public class DrawingView extends View {
                 activePath.moveTo(x, y);
                 drawStrokeSegment(lastX, lastY, x + 0.1f, y + 0.1f);
                 checkTraceHit(x, y);
+                checkScratchProgress(false);
                 invalidate();
                 return true;
 
@@ -529,6 +787,7 @@ public class DrawingView extends View {
                 }
                 drawStrokeSegment(lastX, lastY, x, y);
                 checkTraceHit(x, y);
+                checkScratchProgress(false);
                 lastX = x;
                 lastY = y;
                 invalidate();
@@ -537,6 +796,7 @@ public class DrawingView extends View {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 isDrawing = false;
+                checkScratchProgress(true);
                 getParent().requestDisallowInterceptTouchEvent(false);
                 invalidate();
                 return true;
@@ -548,15 +808,19 @@ public class DrawingView extends View {
         float w = getWidth();
         float h = getHeight();
         float radius = Math.max(36f, brushSizePx * 2.2f);
-        if (symmetry == Symmetry.RANGOLI_8) {
+        int rad = radialCount();
+        if (rad > 0) {
             float cx = w * 0.5f;
             float cy = h * 0.5f;
             float dx = x - cx;
             float dy = y - cy;
-            for (int k = 0; k < 8; k++) {
-                float rx = (float) (cx + dx * RANGOLI_COS[k] - dy * RANGOLI_SIN[k]);
-                float ry = (float) (cy + dx * RANGOLI_SIN[k] + dy * RANGOLI_COS[k]);
-                StickerRenderer.drawSticker(drawCanvas, selectedSticker, rx, ry, radius * 0.78f, 0);
+            double[] cos = radialCos();
+            double[] sin = radialSin();
+            float scale = (rad == 8) ? 0.78f : 0.86f;
+            for (int k = 0; k < rad; k++) {
+                float rx = (float) (cx + dx * cos[k] - dy * sin[k]);
+                float ry = (float) (cy + dx * sin[k] + dy * cos[k]);
+                StickerRenderer.drawSticker(drawCanvas, selectedSticker, rx, ry, radius * scale, 0);
             }
             return;
         }
@@ -573,22 +837,28 @@ public class DrawingView extends View {
     private void drawStrokeSegment(float x1, float y1, float x2, float y2) {
         float w = getWidth();
         float h = getHeight();
+        int rad = radialCount();
 
         if (tool == Tool.SPARKLE) {
-            if (symmetry == Symmetry.RANGOLI_8) {
+            if (rad > 0) {
                 float cx = w * 0.5f;
                 float cy = h * 0.5f;
                 float dx = x2 - cx;
                 float dy = y2 - cy;
-                for (int k = 0; k < 8; k++) {
-                    float rx = (float) (cx + dx * RANGOLI_COS[k] - dy * RANGOLI_SIN[k]);
-                    float ry = (float) (cy + dx * RANGOLI_SIN[k] + dy * RANGOLI_COS[k]);
+                double[] cos = radialCos();
+                double[] sin = radialSin();
+                for (int k = 0; k < rad; k++) {
+                    float rx = (float) (cx + dx * cos[k] - dy * sin[k]);
+                    float ry = (float) (cy + dx * sin[k] + dy * cos[k]);
                     scatterSparkles(rx, ry);
+                    if (mode == Mode.SCRATCH_OFF && k % 2 == 0) spawnScratchSparks(rx, ry, 2);
                 }
             } else {
                 scatterSparkles(x2, y2);
+                if (mode == Mode.SCRATCH_OFF) spawnScratchSparks(x2, y2, 3);
                 if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
                     scatterSparkles(w - x2, y2);
+                    if (mode == Mode.SCRATCH_OFF) spawnScratchSparks(w - x2, y2, 2);
                 }
                 if (symmetry == Symmetry.KALEIDOSCOPE) {
                     scatterSparkles(x2, h - y2);
@@ -596,7 +866,7 @@ public class DrawingView extends View {
                 }
             }
             long now = System.currentTimeMillis();
-            if (soundEffects != null && now - lastSparkleSoundMs > 260L) {
+            if (soundEffects != null && now - lastSparkleSoundMs > 250L) {
                 lastSparkleSoundMs = now;
                 soundEffects.playSparkle();
             }
@@ -607,32 +877,50 @@ public class DrawingView extends View {
             rainbowHue = (rainbowHue + 4.5f) % 360f;
         }
 
-        if (symmetry == Symmetry.RANGOLI_8) {
+        if (rad > 0) {
             float cx = w * 0.5f;
             float cy = h * 0.5f;
             float dx1 = x1 - cx;
             float dy1 = y1 - cy;
             float dx2 = x2 - cx;
             float dy2 = y2 - cy;
-            for (int k = 0; k < 8; k++) {
-                double cos = RANGOLI_COS[k];
-                double sin = RANGOLI_SIN[k];
-                float rx1 = (float) (cx + dx1 * cos - dy1 * sin);
-                float ry1 = (float) (cy + dx1 * sin + dy1 * cos);
-                float rx2 = (float) (cx + dx2 * cos - dy2 * sin);
-                float ry2 = (float) (cy + dx2 * sin + dy2 * cos);
+            double[] cos = radialCos();
+            double[] sin = radialSin();
+            for (int k = 0; k < rad; k++) {
+                float rx1 = (float) (cx + dx1 * cos[k] - dy1 * sin[k]);
+                float ry1 = (float) (cy + dx1 * sin[k] + dy1 * cos[k]);
+                float rx2 = (float) (cx + dx2 * cos[k] - dy2 * sin[k]);
+                float ry2 = (float) (cy + dx2 * sin[k] + dy2 * cos[k]);
                 drawSingleSegment(rx1, ry1, rx2, ry2);
+                if (mode == Mode.SCRATCH_OFF && k % 2 == 0) spawnScratchSparks(rx2, ry2, 1);
             }
+            maybePlayScratchChime();
             return;
         }
 
         drawSingleSegment(x1, y1, x2, y2);
+        if (mode == Mode.SCRATCH_OFF) spawnScratchSparks(x2, y2, 3);
         if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
             drawSingleSegment(w - x1, y1, w - x2, y2);
+            if (mode == Mode.SCRATCH_OFF) spawnScratchSparks(w - x2, y2, 2);
         }
         if (symmetry == Symmetry.KALEIDOSCOPE) {
             drawSingleSegment(x1, h - y1, x2, h - y2);
             drawSingleSegment(w - x1, h - y1, w - x2, h - y2);
+            if (mode == Mode.SCRATCH_OFF) {
+                spawnScratchSparks(x2, h - y2, 1);
+                spawnScratchSparks(w - x2, h - y2, 1);
+            }
+        }
+        maybePlayScratchChime();
+    }
+
+    private void maybePlayScratchChime() {
+        if (mode != Mode.SCRATCH_OFF || soundEffects == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSparkleSoundMs > 290L) {
+            lastSparkleSoundMs = now;
+            soundEffects.playSparkle();
         }
     }
 

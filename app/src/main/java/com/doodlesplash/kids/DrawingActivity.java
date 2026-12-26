@@ -250,6 +250,38 @@ public class DrawingActivity extends Activity {
 
             root.addView(subBar, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else if (mode == DrawingView.Mode.SCRATCH_OFF) {
+            LinearLayout scratchBar = new LinearLayout(this);
+            scratchBar.setOrientation(LinearLayout.HORIZONTAL);
+            scratchBar.setGravity(Gravity.CENTER_VERTICAL);
+            scratchBar.setPadding(UiUtils.dp(this, 10), UiUtils.dp(this, 5),
+                    UiUtils.dp(this, 10), UiUtils.dp(this, 5));
+
+            TextView sLabel = new TextView(this);
+            sLabel.setText("Scratch to reveal rainbow!");
+            sLabel.setTextSize(13);
+            sLabel.setTypeface(Typeface.DEFAULT_BOLD);
+            sLabel.setTextColor(0xFF6B21A8);
+            scratchBar.addView(sLabel, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            traceBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            traceBar.setMax(100);
+            traceBar.setProgress(0);
+            LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
+                    UiUtils.dp(this, 96), UiUtils.dp(this, 12));
+            pblp.rightMargin = UiUtils.dp(this, 6);
+            scratchBar.addView(traceBar, pblp);
+
+            tracePctText = new TextView(this);
+            tracePctText.setText("0%");
+            tracePctText.setTextSize(13);
+            tracePctText.setTypeface(Typeface.DEFAULT_BOLD);
+            tracePctText.setTextColor(0xFFD946EF);
+            scratchBar.addView(tracePctText);
+
+            root.addView(scratchBar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         // --- CANVAS CARD ---
@@ -277,10 +309,29 @@ public class DrawingActivity extends Activity {
                         Toast.LENGTH_SHORT).show();
             }
         });
+        drawingView.setOnScratchProgressListener((pct, milestone50, milestone80) -> {
+            if (traceBar != null) traceBar.setProgress(pct);
+            if (tracePctText != null) tracePctText.setText(pct + "%");
+            if (milestone50 || milestone80) {
+                int stars = StorageHelper.addStars(this, 1);
+                sfx.playCelebration();
+                confetti.burst();
+                if (milestone80) {
+                    if (voice != null) voice.speak("Super scratch artist!");
+                    Toast.makeText(this, "Super Scratch Artist! \u2605 Stars: " + stars,
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    if (voice != null) voice.speak("Magic rainbow revealed!");
+                    Toast.makeText(this, "Magic Rainbow Revealed! \u2605 Stars: " + stars,
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
         drawingView.configureSession(mode, templateIndex, preload);
         if (startSymmetry != DrawingView.Symmetry.NONE) {
             drawingView.setSymmetry(startSymmetry);
-            if (startSymmetry == DrawingView.Symmetry.RANGOLI_8) {
+            if (startSymmetry == DrawingView.Symmetry.RANGOLI_6
+                    || startSymmetry == DrawingView.Symmetry.RANGOLI_8) {
                 drawingView.setTool(DrawingView.Tool.RAINBOW);
             }
         }
@@ -518,6 +569,10 @@ public class DrawingActivity extends Activity {
         } else if (sym == DrawingView.Symmetry.KALEIDOSCOPE) {
             mirrorBtn.setText("Mirror: 4\u00D7");
             mirrorBtn.setBackground(UiUtils.toyCard(this, 0xFFE879F9, 0xFFC026D3, 14));
+            mirrorBtn.setTextColor(Color.WHITE);
+        } else if (sym == DrawingView.Symmetry.RANGOLI_6) {
+            mirrorBtn.setText("Rangoli: 6\u00D7");
+            mirrorBtn.setBackground(UiUtils.toyCard(this, 0xFFF43F5E, 0xFFBE123C, 14));
             mirrorBtn.setTextColor(Color.WHITE);
         } else {
             mirrorBtn.setText("Rangoli: 8\u00D7");

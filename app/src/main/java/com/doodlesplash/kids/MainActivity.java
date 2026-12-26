@@ -151,13 +151,10 @@ public class MainActivity extends Activity {
                     startActivity(i);
                 });
 
-        addModeCard(grid, 2, 0, "8\u00D7 Rangoli", "Radial mandala\nmagic patterns",
+        addModeCard(grid, 2, 0, "Rangoli", "6\u00D7 & 8\u00D7 radial\nmandala magic",
                 0xFFD946EF, 0xFFA21CAF, ModeIconView.KIND_RANGOLI, v -> {
                     sfx.playPop();
-                    Intent i = new Intent(this, DrawingActivity.class);
-                    i.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.FREE_DRAW.name());
-                    i.putExtra(DrawingActivity.EXTRA_SYMMETRY, DrawingView.Symmetry.RANGOLI_8.name());
-                    startActivity(i);
+                    showRangoliPicker();
                 });
 
         addModeCard(grid, 2, 1, "My Gallery", "See all your\nmasterpieces",
@@ -168,7 +165,7 @@ public class MainActivity extends Activity {
 
         // Bottom playful hint pill
         TextView footer = new TextView(this);
-        footer.setText("Tip: Try 8\u00D7 Rangoli with Scratch Art!");
+        footer.setText("Tip: Try 6\u00D7 & 8\u00D7 Rangoli with Scratch Art!");
         footer.setTextSize(13);
         footer.setTypeface(Typeface.DEFAULT_BOLD);
         footer.setTextColor(0xFF7C3AED);
@@ -255,6 +252,24 @@ public class MainActivity extends Activity {
         int m = UiUtils.dp(this, 7);
         glp.setMargins(m, m, m, m);
         grid.addView(card, glp);
+    }
+
+    private void showRangoliPicker() {
+        String[] options = {"6\u00D7 Lotus Rangoli", "8\u00D7 Mandala Rangoli"};
+        new AlertDialog.Builder(this)
+                .setTitle("Pick Rangoli Symmetry!")
+                .setItems(options, (d, which) -> {
+                    sfx.playPop();
+                    Intent i = new Intent(this, DrawingActivity.class);
+                    i.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.FREE_DRAW.name());
+                    i.putExtra(DrawingActivity.EXTRA_SYMMETRY,
+                            which == 0
+                                    ? DrawingView.Symmetry.RANGOLI_6.name()
+                                    : DrawingView.Symmetry.RANGOLI_8.name());
+                    startActivity(i);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void showColoringPicker() {
