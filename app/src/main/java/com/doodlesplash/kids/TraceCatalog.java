@@ -6,16 +6,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Complete Trace & Learn catalog:
+ * Complete Trace & Learn catalog (94 templates):
  * - 6 Shapes (Star, Heart, Triangle, Circle, Square, Diamond)
- * - 26 Letters (A-Z)
+ * - 26 Uppercase Letters (A-Z)
+ * - 26 Lowercase Letters (a-z)
+ * - 26 Cursive Letters (script A-Z)
  * - 10 Numbers (0-9)
- * Total: 42 clean vector paths scaled cleanly to any canvas size.
  */
 public final class TraceCatalog {
     public enum Category {
         SHAPES("Shapes"),
         LETTERS("A-Z"),
+        LOWERCASE("a-z"),
+        CURSIVE("Cursive"),
         NUMBERS("0-9");
 
         public final String label;
@@ -27,7 +30,7 @@ public final class TraceCatalog {
         public final String shortLabel;
         public final String title;
         public final String speechPrompt;
-        public final int key; // category-local index
+        public final int key;
 
         Item(Category category, String shortLabel, String title, String speechPrompt, int key) {
             this.category = category;
@@ -42,9 +45,14 @@ public final class TraceCatalog {
     public static final int SHAPES_COUNT = 6;
     public static final int LETTERS_START = SHAPES_COUNT;
     public static final int LETTERS_COUNT = 26;
-    public static final int NUMBERS_START = LETTERS_START + LETTERS_COUNT;
+    public static final int LOWER_START = LETTERS_START + LETTERS_COUNT;
+    public static final int LOWER_COUNT = 26;
+    public static final int CURSIVE_START = LOWER_START + LOWER_COUNT;
+    public static final int CURSIVE_COUNT = 26;
+    public static final int NUMBERS_START = CURSIVE_START + CURSIVE_COUNT;
     public static final int NUMBERS_COUNT = 10;
-    public static final int TOTAL_COUNT = SHAPES_COUNT + LETTERS_COUNT + NUMBERS_COUNT;
+    public static final int TOTAL_COUNT =
+            SHAPES_COUNT + LETTERS_COUNT + LOWER_COUNT + CURSIVE_COUNT + NUMBERS_COUNT;
 
     private static final List<Item> ITEMS = buildItems();
 
@@ -59,13 +67,25 @@ public final class TraceCatalog {
             list.add(new Item(Category.SHAPES, shapeShort[i], shapeNames[i],
                     "Trace the " + shapeNames[i] + "!", i));
         }
-        // Letters A-Z (6..31)
+        // Uppercase Letters A-Z (6..31)
         for (int i = 0; i < 26; i++) {
             char ch = (char) ('A' + i);
             list.add(new Item(Category.LETTERS, String.valueOf(ch), "Letter " + ch,
-                    "Trace the letter " + ch + "!", i));
+                    "Trace the capital letter " + ch + "!", i));
         }
-        // Numbers 0-9 (32..41)
+        // Lowercase Letters a-z (32..57)
+        for (int i = 0; i < 26; i++) {
+            char ch = (char) ('a' + i);
+            list.add(new Item(Category.LOWERCASE, String.valueOf(ch), "Small " + ch,
+                    "Trace lowercase " + ch + "!", i));
+        }
+        // Cursive script Letters (58..83)
+        for (int i = 0; i < 26; i++) {
+            char ch = (char) ('A' + i);
+            list.add(new Item(Category.CURSIVE, String.valueOf((char) ('a' + i)),
+                    "Cursive " + ch, "Trace cursive " + ch + "!", i));
+        }
+        // Numbers 0-9 (84..93)
         for (int i = 0; i < 10; i++) {
             list.add(new Item(Category.NUMBERS, String.valueOf(i), "Number " + i,
                     "Trace the number " + i + "!", i));
@@ -81,6 +101,8 @@ public final class TraceCatalog {
     public static int getCategoryStart(Category category) {
         switch (category) {
             case LETTERS: return LETTERS_START;
+            case LOWERCASE: return LOWER_START;
+            case CURSIVE: return CURSIVE_START;
             case NUMBERS: return NUMBERS_START;
             default: return SHAPES_START;
         }
@@ -89,14 +111,15 @@ public final class TraceCatalog {
     public static int getCategoryCount(Category category) {
         switch (category) {
             case LETTERS: return LETTERS_COUNT;
+            case LOWERCASE: return LOWER_COUNT;
+            case CURSIVE: return CURSIVE_COUNT;
             case NUMBERS: return NUMBERS_COUNT;
             default: return SHAPES_COUNT;
         }
     }
 
     public static int indexInCategory(int globalIndex) {
-        Item item = get(globalIndex);
-        return item.key;
+        return get(globalIndex).key;
     }
 
     public static Path buildPath(int globalIndex, float w, float h) {
@@ -112,6 +135,12 @@ public final class TraceCatalog {
                 break;
             case LETTERS:
                 buildLetterPath(p, (char) ('A' + item.key), cx, cy, s);
+                break;
+            case LOWERCASE:
+                buildLowercasePath(p, (char) ('a' + item.key), cx, cy, s);
+                break;
+            case CURSIVE:
+                buildCursivePath(p, (char) ('a' + item.key), cx, cy, s);
                 break;
             case NUMBERS:
                 buildNumberPath(p, item.key, cx, cy, s);
@@ -329,6 +358,288 @@ public final class TraceCatalog {
                 p.lineTo(l, b);
                 p.lineTo(r, b);
                 break;
+        }
+    }
+
+    /** Clean print lowercase letters a-z with proper ascenders and descenders. */
+    private static void buildLowercasePath(Path p, char ch, float cx, float cy, float s) {
+        float xL = cx - s * 0.44f;
+        float xR = cx + s * 0.44f;
+        float top = cy - s * 0.80f;      // ascender
+        float mid = cy - s * 0.18f;      // x-height top
+        float base = cy + s * 0.60f;     // baseline
+        float desc = cy + s * 0.94f;     // descender
+        float rx = s * 0.44f;
+
+        switch (ch) {
+            case 'a':
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                p.moveTo(xR, mid);
+                p.lineTo(xR, base);
+                break;
+            case 'b':
+                p.moveTo(xL, top);
+                p.lineTo(xL, base);
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                break;
+            case 'c':
+                p.addArc(new RectF(xL, mid, xR, base), 45, 270);
+                break;
+            case 'd':
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                p.moveTo(xR, top);
+                p.lineTo(xR, base);
+                break;
+            case 'e':
+                p.moveTo(xL, (mid + base) * 0.5f);
+                p.lineTo(xR, (mid + base) * 0.5f);
+                p.addArc(new RectF(xL, mid, xR, base), 0, -315);
+                break;
+            case 'f':
+                p.moveTo(xR - s * 0.04f, top + s * 0.12f);
+                p.cubicTo(cx - s * 0.08f, top - s * 0.12f, cx - s * 0.08f, top + s * 0.16f,
+                        cx - s * 0.08f, base);
+                p.moveTo(xL + s * 0.02f, mid + s * 0.04f);
+                p.lineTo(xR - s * 0.06f, mid + s * 0.04f);
+                break;
+            case 'g':
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                p.moveTo(xR, mid);
+                p.lineTo(xR, desc - s * 0.12f);
+                p.cubicTo(xR, desc + s * 0.08f, xL, desc + s * 0.08f, xL, desc - s * 0.18f);
+                break;
+            case 'h':
+                p.moveTo(xL, top);
+                p.lineTo(xL, base);
+                p.moveTo(xL, mid + s * 0.18f);
+                p.cubicTo(xL + s * 0.12f, mid - s * 0.06f, xR, mid - s * 0.06f, xR, mid + s * 0.22f);
+                p.lineTo(xR, base);
+                break;
+            case 'i':
+                p.moveTo(cx, mid);
+                p.lineTo(cx, base);
+                p.addCircle(cx, mid - s * 0.26f, s * 0.07f, Path.Direction.CW);
+                break;
+            case 'j':
+                p.moveTo(cx + s * 0.10f, mid);
+                p.lineTo(cx + s * 0.10f, desc - s * 0.10f);
+                p.cubicTo(cx + s * 0.10f, desc + s * 0.08f, xL, desc + s * 0.08f, xL, desc - s * 0.16f);
+                p.addCircle(cx + s * 0.10f, mid - s * 0.26f, s * 0.07f, Path.Direction.CW);
+                break;
+            case 'k':
+                p.moveTo(xL, top);
+                p.lineTo(xL, base);
+                p.moveTo(xR, mid);
+                p.lineTo(xL, (mid + base) * 0.52f);
+                p.lineTo(xR, base);
+                break;
+            case 'l':
+                p.moveTo(cx, top);
+                p.lineTo(cx, base);
+                break;
+            case 'm':
+                p.moveTo(xL - s * 0.14f, mid);
+                p.lineTo(xL - s * 0.14f, base);
+                p.moveTo(xL - s * 0.14f, mid + s * 0.16f);
+                p.cubicTo(xL - s * 0.06f, mid - s * 0.08f, cx, mid - s * 0.08f, cx, mid + s * 0.20f);
+                p.lineTo(cx, base);
+                p.moveTo(cx, mid + s * 0.16f);
+                p.cubicTo(cx + s * 0.08f, mid - s * 0.08f, xR + s * 0.14f, mid - s * 0.08f,
+                        xR + s * 0.14f, mid + s * 0.20f);
+                p.lineTo(xR + s * 0.14f, base);
+                break;
+            case 'n':
+                p.moveTo(xL, mid);
+                p.lineTo(xL, base);
+                p.moveTo(xL, mid + s * 0.18f);
+                p.cubicTo(xL + s * 0.12f, mid - s * 0.06f, xR, mid - s * 0.06f, xR, mid + s * 0.22f);
+                p.lineTo(xR, base);
+                break;
+            case 'o':
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                break;
+            case 'p':
+                p.moveTo(xL, mid);
+                p.lineTo(xL, desc);
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                break;
+            case 'q':
+                p.addOval(new RectF(xL, mid, xR, base), Path.Direction.CW);
+                p.moveTo(xR, mid);
+                p.lineTo(xR, desc);
+                break;
+            case 'r':
+                p.moveTo(xL + s * 0.06f, mid);
+                p.lineTo(xL + s * 0.06f, base);
+                p.moveTo(xL + s * 0.06f, mid + s * 0.22f);
+                p.cubicTo(xL + s * 0.16f, mid - s * 0.06f, xR, mid - s * 0.06f, xR, mid + s * 0.08f);
+                break;
+            case 's':
+                p.moveTo(xR - s * 0.04f, mid + s * 0.12f);
+                p.cubicTo(xR - s * 0.10f, mid - s * 0.08f, xL - s * 0.04f, mid - s * 0.02f,
+                        xL + s * 0.04f, mid + s * 0.24f);
+                p.cubicTo(xL + s * 0.10f, (mid + base) * 0.5f, xR, (mid + base) * 0.52f,
+                        xR - s * 0.02f, base - s * 0.18f);
+                p.cubicTo(xR - s * 0.06f, base + s * 0.08f, xL - s * 0.04f, base + s * 0.06f,
+                        xL, base - s * 0.10f);
+                break;
+            case 't':
+                p.moveTo(cx, top + s * 0.12f);
+                p.lineTo(cx, base - s * 0.12f);
+                p.cubicTo(cx, base + s * 0.06f, cx + s * 0.24f, base + s * 0.06f,
+                        cx + s * 0.28f, base - s * 0.08f);
+                p.moveTo(cx - rx * 0.65f, mid + s * 0.02f);
+                p.lineTo(cx + rx * 0.65f, mid + s * 0.02f);
+                break;
+            case 'u':
+                p.moveTo(xL, mid);
+                p.lineTo(xL, base - s * 0.20f);
+                p.cubicTo(xL, base + s * 0.08f, xR, base + s * 0.08f, xR, base - s * 0.20f);
+                p.lineTo(xR, mid);
+                p.lineTo(xR, base);
+                break;
+            case 'v':
+                p.moveTo(xL, mid);
+                p.lineTo(cx, base);
+                p.lineTo(xR, mid);
+                break;
+            case 'w':
+                p.moveTo(xL - s * 0.14f, mid);
+                p.lineTo(cx - s * 0.28f, base);
+                p.lineTo(cx, mid + s * 0.08f);
+                p.lineTo(cx + s * 0.28f, base);
+                p.lineTo(xR + s * 0.14f, mid);
+                break;
+            case 'x':
+                p.moveTo(xL, mid);
+                p.lineTo(xR, base);
+                p.moveTo(xR, mid);
+                p.lineTo(xL, base);
+                break;
+            case 'y':
+                p.moveTo(xL, mid);
+                p.lineTo(cx, base - s * 0.02f);
+                p.moveTo(xR, mid);
+                p.lineTo(cx - s * 0.26f, desc);
+                break;
+            default: // z
+                p.moveTo(xL, mid);
+                p.lineTo(xR, mid);
+                p.lineTo(xL, base);
+                p.lineTo(xR, base);
+                break;
+        }
+    }
+
+    /**
+     * Flowing cursive script strokes with gentle entry/exit tails and slanted
+     * loops so kids can practice smooth connected handwriting motion.
+     */
+    private static void buildCursivePath(Path p, char ch, float cx, float cy, float s) {
+        float xL = cx - s * 0.42f;
+        float xR = cx + s * 0.42f;
+        float top = cy - s * 0.78f;
+        float mid = cy - s * 0.14f;
+        float base = cy + s * 0.56f;
+        float desc = cy + s * 0.90f;
+        float tailL = xL - s * 0.28f;
+        float tailR = xR + s * 0.30f;
+
+        // Slanted flowing lead-in/out for classic cursive feel
+        switch (ch) {
+            case 'a':
+                p.moveTo(tailL, base);
+                p.cubicTo(xL, mid - s * 0.08f, xR, mid - s * 0.06f, xR, mid + s * 0.14f);
+                p.cubicTo(xR, base + s * 0.04f, xL - s * 0.04f, base + s * 0.04f, xL, (mid + base) * 0.52f);
+                p.cubicTo(xL, mid - s * 0.02f, xR, mid - s * 0.02f, xR, mid + s * 0.14f);
+                p.lineTo(xR - s * 0.04f, base - s * 0.06f);
+                p.cubicTo(xR, base + s * 0.08f, tailR - s * 0.08f, base + s * 0.04f, tailR, base - s * 0.18f);
+                break;
+            case 'b':
+                p.moveTo(tailL, base);
+                p.cubicTo(cx - s * 0.08f, mid, cx + s * 0.18f, top - s * 0.10f, xL + s * 0.08f, top + s * 0.08f);
+                p.cubicTo(xL - s * 0.12f, top + s * 0.30f, xL - s * 0.10f, base + s * 0.04f, xL + s * 0.12f, base);
+                p.cubicTo(xR, base + s * 0.04f, xR + s * 0.06f, mid, xL + s * 0.16f, mid + s * 0.06f);
+                p.cubicTo(xR - s * 0.08f, mid + s * 0.18f, tailR - s * 0.10f, mid + s * 0.10f, tailR, mid - s * 0.06f);
+                break;
+            case 'c':
+                p.moveTo(tailL, base - s * 0.02f);
+                p.cubicTo(xL + s * 0.06f, mid + s * 0.06f, xR, mid - s * 0.06f, xR, mid + s * 0.08f);
+                p.cubicTo(cx - s * 0.10f, mid - s * 0.06f, xL - s * 0.08f, base + s * 0.04f, cx + s * 0.08f, base);
+                p.cubicTo(xR, base + s * 0.04f, tailR - s * 0.10f, base - s * 0.04f, tailR, base - s * 0.22f);
+                break;
+            case 'e':
+                p.moveTo(tailL, base - s * 0.02f);
+                p.cubicTo(cx - s * 0.04f, mid + s * 0.10f, xR + s * 0.04f, mid - s * 0.12f, cx + s * 0.08f, mid);
+                p.cubicTo(xL - s * 0.12f, mid + s * 0.10f, xL - s * 0.06f, base + s * 0.08f, cx + s * 0.08f, base);
+                p.cubicTo(xR, base + s * 0.02f, tailR - s * 0.10f, base - s * 0.06f, tailR, base - s * 0.22f);
+                break;
+            case 'l':
+                p.moveTo(tailL, base);
+                p.cubicTo(cx, mid, cx + s * 0.30f, top - s * 0.10f, cx + s * 0.02f, top + s * 0.02f);
+                p.cubicTo(xL - s * 0.08f, top + s * 0.26f, xL - s * 0.04f, base + s * 0.08f, cx + s * 0.08f, base);
+                p.cubicTo(xR, base + s * 0.02f, tailR - s * 0.08f, base - s * 0.06f, tailR, base - s * 0.22f);
+                break;
+            case 'o':
+                p.moveTo(tailL, base);
+                p.cubicTo(xL, mid, xR, mid - s * 0.06f, cx + s * 0.06f, mid);
+                p.cubicTo(xL - s * 0.08f, mid + s * 0.14f, xL - s * 0.06f, base + s * 0.08f, cx + s * 0.04f, base);
+                p.cubicTo(xR + s * 0.08f, base, xR + s * 0.06f, mid + s * 0.06f, cx + s * 0.08f, mid + s * 0.08f);
+                p.cubicTo(xR, mid + s * 0.20f, tailR - s * 0.06f, mid + s * 0.12f, tailR, mid - s * 0.04f);
+                break;
+            case 's':
+                p.moveTo(tailL, base);
+                p.cubicTo(xL + s * 0.16f, mid + s * 0.08f, cx, mid - s * 0.08f, cx + s * 0.06f, mid);
+                p.cubicTo(xR + s * 0.14f, mid + s * 0.24f, xR + s * 0.08f, base + s * 0.08f, xL + s * 0.04f, base - s * 0.04f);
+                p.cubicTo(xL + s * 0.24f, base + s * 0.06f, tailR - s * 0.08f, base - s * 0.06f, tailR, base - s * 0.22f);
+                break;
+            case 'u':
+                p.moveTo(tailL, base - s * 0.08f);
+                p.lineTo(xL + s * 0.06f, mid);
+                p.lineTo(xL, base - s * 0.14f);
+                p.cubicTo(xL, base + s * 0.08f, xR, base + s * 0.08f, xR, mid);
+                p.lineTo(xR - s * 0.02f, base - s * 0.08f);
+                p.cubicTo(xR, base + s * 0.08f, tailR - s * 0.08f, base + s * 0.02f, tailR, base - s * 0.20f);
+                break;
+            case 'f':
+                p.moveTo(tailL, base - s * 0.06f);
+                p.cubicTo(cx, mid, cx + s * 0.26f, top - s * 0.08f, cx + s * 0.02f, top + s * 0.02f);
+                p.cubicTo(xL - s * 0.04f, top + s * 0.30f, xL - s * 0.04f, desc, cx - s * 0.10f, desc);
+                p.cubicTo(cx + s * 0.22f, desc, cx + s * 0.18f, base - s * 0.06f, cx - s * 0.06f, base - s * 0.06f);
+                p.cubicTo(xR, base - s * 0.06f, tailR - s * 0.06f, base - s * 0.16f, tailR, base - s * 0.26f);
+                break;
+            case 'g':
+                p.moveTo(tailL, base);
+                p.cubicTo(xL, mid, xR, mid, xR, mid + s * 0.14f);
+                p.cubicTo(xR, base + s * 0.04f, xL, base + s * 0.04f, xL, (mid + base) * 0.5f);
+                p.cubicTo(xL, mid, xR, mid, xR, mid + s * 0.14f);
+                p.lineTo(xR - s * 0.04f, desc - s * 0.08f);
+                p.cubicTo(xR - s * 0.12f, desc + s * 0.08f, xL - s * 0.04f, desc + s * 0.06f, xL + s * 0.06f, desc - s * 0.22f);
+                p.cubicTo(cx, base + s * 0.04f, tailR - s * 0.08f, base - s * 0.06f, tailR, base - s * 0.24f);
+                break;
+            case 'y':
+                p.moveTo(tailL, mid + s * 0.08f);
+                p.lineTo(xL + s * 0.04f, mid);
+                p.lineTo(xL, base - s * 0.12f);
+                p.cubicTo(xL, base + s * 0.08f, xR, base + s * 0.08f, xR, mid);
+                p.lineTo(xR - s * 0.02f, desc - s * 0.08f);
+                p.cubicTo(xR - s * 0.10f, desc + s * 0.08f, xL - s * 0.04f, desc + s * 0.06f, xL + s * 0.06f, desc - s * 0.22f);
+                p.cubicTo(cx, base + s * 0.04f, tailR - s * 0.08f, base - s * 0.06f, tailR, base - s * 0.24f);
+                break;
+            default: {
+                // Build a smooth slanted cursive version of the remaining letters with lead-in/out tails
+                Path basePath = new Path();
+                buildLowercasePath(basePath, ch, cx, cy, s);
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setSkew(-0.22f, 0f, cx, base);
+                basePath.transform(m);
+                p.moveTo(tailL, base - s * 0.02f);
+                p.quadTo(tailL + s * 0.18f, base - s * 0.02f, xL - s * 0.02f, base - s * 0.18f);
+                p.addPath(basePath);
+                p.moveTo(xR - s * 0.06f, base - s * 0.06f);
+                p.quadTo(xR + s * 0.14f, base + s * 0.04f, tailR, base - s * 0.20f);
+                break;
+            }
         }
     }
 

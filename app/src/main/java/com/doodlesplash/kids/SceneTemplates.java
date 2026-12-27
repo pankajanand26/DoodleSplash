@@ -16,10 +16,20 @@ import java.util.List;
  * challenges with checkpoint points for progress tracking.
  */
 public final class SceneTemplates {
-    public static final int COLORING_COUNT = 12;
+    public static final int COLORING_COUNT = 18;
     public static final String[] COLORING_NAMES = {
             "Rocket", "Dino", "House", "Fish", "Cat", "Butterfly",
-            "Robot", "Cupcake", "Sailboat", "Ice Cream", "Teddy Bear", "Diya Lamp"
+            "Robot", "Cupcake", "Sailboat", "Ice Cream", "Teddy Bear", "Diya Lamp",
+            "Elephant", "Lion", "UFO", "Car", "Kite", "Birthday Cake"
+    };
+
+    /** Hidden Picture Scratch Art options (-1 = pure rainbow, others map to COLORING_NAMES). */
+    public static final int HIDDEN_PIC_COUNT = 7;
+    public static final String[] HIDDEN_PIC_NAMES = {
+            "Rainbow", "Dino", "Rocket", "Butterfly", "Elephant", "Diya Lamp", "Cake"
+    };
+    public static final int[] HIDDEN_PIC_COLORING_INDICES = {
+            -1, 1, 0, 5, 12, 11, 17
     };
 
     public static final int TRACE_COUNT = TraceCatalog.TOTAL_COUNT;
@@ -469,7 +479,7 @@ public final class SceneTemplates {
                 canvas.drawCircle(s * 0.34f, s * 0.80f, s * 0.09f, p);
                 break;
             }
-            default: { // Festive Diya Lamp
+            case 11: { // Festive Diya Lamp
                 // Outer & inner flame
                 Path flame = new Path();
                 flame.moveTo(0, -s * 0.88f);
@@ -509,8 +519,194 @@ public final class SceneTemplates {
                 canvas.drawCircle(s * 0.48f, -s * 0.76f, s * 0.07f, p);
                 break;
             }
+            case 12: { // Cute Elephant
+                // Big ears
+                canvas.drawOval(new RectF(-s * 0.94f, -s * 0.64f, -s * 0.28f, s * 0.20f), p);
+                canvas.drawOval(new RectF(s * 0.28f, -s * 0.64f, s * 0.94f, s * 0.20f), p);
+                canvas.drawOval(new RectF(-s * 0.80f, -s * 0.48f, -s * 0.40f, s * 0.04f), p);
+                canvas.drawOval(new RectF(s * 0.40f, -s * 0.48f, s * 0.80f, s * 0.04f), p);
+                // Head
+                canvas.drawCircle(0, -s * 0.22f, s * 0.46f, p);
+                // Trunk
+                Path trunk = new Path();
+                trunk.moveTo(-s * 0.16f, -s * 0.02f);
+                trunk.cubicTo(-s * 0.20f, s * 0.44f, s * 0.28f, s * 0.54f, s * 0.34f, s * 0.24f);
+                trunk.cubicTo(s * 0.38f, s * 0.08f, s * 0.20f, s * 0.06f, s * 0.18f, s * 0.20f);
+                trunk.cubicTo(s * 0.14f, s * 0.34f, s * 0.02f, s * 0.28f, s * 0.14f, -s * 0.02f);
+                canvas.drawPath(trunk, p);
+                // Eyes & smile
+                canvas.drawCircle(-s * 0.18f, -s * 0.32f, s * 0.07f, p);
+                canvas.drawCircle(s * 0.18f, -s * 0.32f, s * 0.07f, p);
+                // Body & legs
+                canvas.drawOval(new RectF(-s * 0.52f, s * 0.18f, s * 0.52f, s * 0.74f), p);
+                canvas.drawRect(-s * 0.40f, s * 0.58f, -s * 0.14f, s * 0.90f, p);
+                canvas.drawRect(s * 0.14f, s * 0.58f, s * 0.40f, s * 0.90f, p);
+                break;
+            }
+            case 13: { // Friendly Lion
+                // Fluffy mane (12 round bumps)
+                for (int i = 0; i < 12; i++) {
+                    double a = i * Math.PI / 6.0;
+                    canvas.drawCircle((float) Math.cos(a) * s * 0.62f,
+                            -s * 0.14f + (float) Math.sin(a) * s * 0.62f, s * 0.24f, p);
+                }
+                // Face
+                canvas.drawCircle(0, -s * 0.14f, s * 0.50f, p);
+                // Ears
+                canvas.drawCircle(-s * 0.36f, -s * 0.52f, s * 0.13f, p);
+                canvas.drawCircle(s * 0.36f, -s * 0.52f, s * 0.13f, p);
+                // Eyes, nose & smile
+                canvas.drawCircle(-s * 0.18f, -s * 0.22f, s * 0.07f, p);
+                canvas.drawCircle(s * 0.18f, -s * 0.22f, s * 0.07f, p);
+                Path nose = new Path();
+                nose.moveTo(-s * 0.10f, -s * 0.06f);
+                nose.lineTo(s * 0.10f, -s * 0.06f);
+                nose.lineTo(0, s * 0.06f);
+                nose.close();
+                canvas.drawPath(nose, p);
+                canvas.drawArc(new RectF(-s * 0.20f, s * 0.02f, 0, s * 0.20f), 0, 150, false, p);
+                canvas.drawArc(new RectF(0, s * 0.02f, s * 0.20f, s * 0.20f), 30, 150, false, p);
+                // Whiskers
+                canvas.drawLine(-s * 0.28f, -s * 0.02f, -s * 0.64f, -s * 0.08f, p);
+                canvas.drawLine(-s * 0.28f, s * 0.08f, -s * 0.64f, s * 0.14f, p);
+                canvas.drawLine(s * 0.28f, -s * 0.02f, s * 0.64f, -s * 0.08f, p);
+                canvas.drawLine(s * 0.28f, s * 0.08f, s * 0.64f, s * 0.14f, p);
+                // Crown or paws below
+                canvas.drawOval(new RectF(-s * 0.36f, s * 0.62f, -s * 0.04f, s * 0.88f), p);
+                canvas.drawOval(new RectF(s * 0.04f, s * 0.62f, s * 0.36f, s * 0.88f), p);
+                break;
+            }
+            case 14: { // Playful UFO Spaceship
+                // Glass dome
+                canvas.drawArc(new RectF(-s * 0.44f, -s * 0.56f, s * 0.44f, s * 0.18f), 180, 180, false, p);
+                // Cute alien inside dome
+                canvas.drawCircle(0, -s * 0.26f, s * 0.18f, p);
+                canvas.drawCircle(-s * 0.07f, -s * 0.28f, s * 0.04f, p);
+                canvas.drawCircle(s * 0.07f, -s * 0.28f, s * 0.04f, p);
+                // Saucer body
+                canvas.drawOval(new RectF(-s * 0.88f, -s * 0.22f, s * 0.88f, s * 0.26f), p);
+                // Lights
+                canvas.drawCircle(-s * 0.52f, s * 0.04f, s * 0.09f, p);
+                canvas.drawCircle(-s * 0.18f, s * 0.10f, s * 0.09f, p);
+                canvas.drawCircle(s * 0.18f, s * 0.10f, s * 0.09f, p);
+                canvas.drawCircle(s * 0.52f, s * 0.04f, s * 0.09f, p);
+                // Tractor beam
+                Path beam = new Path();
+                beam.moveTo(-s * 0.34f, s * 0.24f);
+                beam.lineTo(-s * 0.62f, s * 0.88f);
+                beam.lineTo(s * 0.62f, s * 0.88f);
+                beam.lineTo(s * 0.34f, s * 0.24f);
+                beam.close();
+                canvas.drawPath(beam, p);
+                // Stars in space
+                Path st1 = new Path();
+                StickerRenderer.buildStarPath(st1, -s * 0.72f, -s * 0.62f, s * 0.16f, s * 0.07f, 5);
+                canvas.drawPath(st1, p);
+                Path st2 = new Path();
+                StickerRenderer.buildStarPath(st2, s * 0.72f, -s * 0.58f, s * 0.14f, s * 0.06f, 5);
+                canvas.drawPath(st2, p);
+                break;
+            }
+            case 15: { // Happy Little Car
+                // Sun
+                canvas.drawCircle(-s * 0.72f, -s * 0.66f, s * 0.18f, p);
+                // Car silhouette
+                Path body = new Path();
+                body.moveTo(-s * 0.86f, s * 0.42f);
+                body.lineTo(-s * 0.86f, s * 0.02f);
+                body.lineTo(-s * 0.50f, s * 0.02f);
+                body.lineTo(-s * 0.30f, -s * 0.48f);
+                body.lineTo(s * 0.32f, -s * 0.48f);
+                body.lineTo(s * 0.52f, s * 0.02f);
+                body.lineTo(s * 0.86f, s * 0.02f);
+                body.lineTo(s * 0.86f, s * 0.42f);
+                body.close();
+                canvas.drawPath(body, p);
+                // Windows
+                canvas.drawRect(-s * 0.30f, -s * 0.36f, -s * 0.04f, -s * 0.02f, p);
+                canvas.drawRect(s * 0.04f, -s * 0.36f, s * 0.30f, -s * 0.02f, p);
+                // Wheels
+                canvas.drawCircle(-s * 0.48f, s * 0.44f, s * 0.24f, p);
+                canvas.drawCircle(-s * 0.48f, s * 0.44f, s * 0.11f, p);
+                canvas.drawCircle(s * 0.48f, s * 0.44f, s * 0.24f, p);
+                canvas.drawCircle(s * 0.48f, s * 0.44f, s * 0.11f, p);
+                // Headlight
+                canvas.drawCircle(s * 0.78f, s * 0.18f, s * 0.08f, p);
+                // Road
+                canvas.drawLine(-s * 1.04f, s * 0.68f, s * 1.04f, s * 0.68f, p);
+                break;
+            }
+            case 16: { // Festive Kite
+                // Diamond body
+                Path kite = new Path();
+                kite.moveTo(0, -s * 0.84f);
+                kite.lineTo(s * 0.64f, -s * 0.16f);
+                kite.lineTo(0, s * 0.42f);
+                kite.lineTo(-s * 0.64f, -s * 0.16f);
+                kite.close();
+                canvas.drawPath(kite, p);
+                // Cross spars
+                canvas.drawLine(0, -s * 0.84f, 0, s * 0.42f, p);
+                canvas.drawLine(-s * 0.64f, -s * 0.16f, s * 0.64f, -s * 0.16f, p);
+                // Center circle emblem
+                canvas.drawCircle(0, -s * 0.16f, s * 0.16f, p);
+                // Flowing tail
+                Path tail = new Path();
+                tail.moveTo(0, s * 0.42f);
+                tail.cubicTo(-s * 0.32f, s * 0.62f, s * 0.32f, s * 0.72f, 0, s * 0.96f);
+                canvas.drawPath(tail, p);
+                // Little bows on tail
+                Path b1 = new Path();
+                b1.moveTo(-s * 0.16f, s * 0.56f); b1.lineTo(s * 0.16f, s * 0.68f);
+                b1.lineTo(-s * 0.16f, s * 0.68f); b1.lineTo(s * 0.16f, s * 0.56f);
+                b1.close();
+                canvas.drawPath(b1, p);
+                // Clouds
+                canvas.drawCircle(-s * 0.68f, -s * 0.68f, s * 0.18f, p);
+                canvas.drawCircle(s * 0.70f, -s * 0.66f, s * 0.16f, p);
+                break;
+            }
+            default: { // Birthday Cake
+                // Candles & flames
+                float[] cxPos = {-0.32f, 0f, 0.32f};
+                for (float f : cxPos) {
+                    canvas.drawRect(f * s - s * 0.06f, -s * 0.60f, f * s + s * 0.06f, -s * 0.24f, p);
+                    canvas.drawOval(new RectF(f * s - s * 0.07f, -s * 0.84f, f * s + s * 0.07f, -s * 0.62f), p);
+                }
+                // Top tier
+                canvas.drawRoundRect(-s * 0.52f, -s * 0.24f, s * 0.52f, s * 0.24f,
+                        s * 0.08f, s * 0.08f, p);
+                // Icing wave top tier
+                canvas.drawArc(new RectF(-s * 0.52f, -s * 0.24f, -s * 0.16f, s * 0.06f), 0, 180, false, p);
+                canvas.drawArc(new RectF(-s * 0.16f, -s * 0.24f, s * 0.16f, s * 0.06f), 0, 180, false, p);
+                canvas.drawArc(new RectF(s * 0.16f, -s * 0.24f, s * 0.52f, s * 0.06f), 0, 180, false, p);
+                // Bottom tier
+                canvas.drawRoundRect(-s * 0.76f, s * 0.24f, s * 0.76f, s * 0.76f,
+                        s * 0.08f, s * 0.08f, p);
+                // Polka decorations
+                canvas.drawCircle(-s * 0.42f, s * 0.50f, s * 0.10f, p);
+                canvas.drawCircle(0, s * 0.50f, s * 0.10f, p);
+                canvas.drawCircle(s * 0.42f, s * 0.50f, s * 0.10f, p);
+                // Plate
+                canvas.drawRoundRect(-s * 0.90f, s * 0.76f, s * 0.90f, s * 0.88f,
+                        s * 0.06f, s * 0.06f, p);
+                break;
+            }
         }
         canvas.restore();
+    }
+
+    /**
+     * Renders a glowing hidden picture underneath the Scratch Art rainbow foil!
+     * Uses dark cutout contrast strokes plus crisp bright white linework so
+     * scratching reveals a stunning rainbow illustration.
+     */
+    public static void drawHiddenScratchArt(Canvas canvas, int hiddenIdx, float w, float h) {
+        int safe = Math.max(0, Math.min(HIDDEN_PIC_COUNT - 1, hiddenIdx));
+        int coloringIdx = HIDDEN_PIC_COLORING_INDICES[safe];
+        if (coloringIdx < 0) return; // Pure rainbow shimmer
+        drawColoringOutline(canvas, coloringIdx, w, h, 0xCC111827, 14f);
+        drawColoringOutline(canvas, coloringIdx, w, h, 0xEEFFFFFF, 0f);
     }
 
     public static Path buildTracePath(int traceIndex, float w, float h) {

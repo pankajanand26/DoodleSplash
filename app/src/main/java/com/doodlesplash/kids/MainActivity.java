@@ -17,6 +17,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -123,7 +124,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         content.addView(grid, gridLp);
 
-        addModeCard(grid, 0, 0, "Free Draw", "Brushes & 24\ncute stickers",
+        addModeCard(grid, 0, 0, "Free Draw", "Roller, Fireworks\n& 24 stickers",
                 0xFFFF5C8D, 0xFFD9386B, ModeIconView.KIND_DRAW, v -> {
                     sfx.playPop();
                     Intent i = new Intent(this, DrawingActivity.class);
@@ -131,19 +132,19 @@ public class MainActivity extends Activity {
                     startActivity(i);
                 });
 
-        addModeCard(grid, 0, 1, "Coloring Fun", "12 cute pages\nto paint & fill",
+        addModeCard(grid, 0, 1, "Coloring Fun", "18 pages in\n4 theme packs",
                 0xFF1EC6B6, 0xFF0E9488, ModeIconView.KIND_COLOR, v -> {
                     sfx.playPop();
                     showColoringPicker();
                 });
 
-        addModeCard(grid, 1, 0, "Trace & Learn", "Shapes, full\nA\u2013Z & 0\u20139!",
+        addModeCard(grid, 1, 0, "Trace & Learn", "A\u2013Z, a\u2013z,\nCursive & 0\u20139",
                 0xFF8B5CF6, 0xFF6D28D9, ModeIconView.KIND_TRACE, v -> {
                     sfx.playPop();
                     showTracePicker();
                 });
 
-        addModeCard(grid, 1, 1, "Scratch Art", "Scratch foil to\nreveal rainbow!",
+        addModeCard(grid, 1, 1, "Scratch Art", "Hidden pics &\nrainbow foil!",
                 0xFFFF6F59, 0xFFD64531, ModeIconView.KIND_SCRATCH, v -> {
                     sfx.playPop();
                     Intent i = new Intent(this, DrawingActivity.class);
@@ -163,20 +164,56 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(this, GalleryActivity.class));
                 });
 
-        // Bottom playful hint pill
-        TextView footer = new TextView(this);
-        footer.setText("Tip: Try 6\u00D7 & 8\u00D7 Rangoli with Scratch Art!");
-        footer.setTextSize(13);
-        footer.setTypeface(Typeface.DEFAULT_BOLD);
-        footer.setTextColor(0xFF7C3AED);
-        footer.setPadding(UiUtils.dp(this, 16), UiUtils.dp(this, 8),
-                UiUtils.dp(this, 16), UiUtils.dp(this, 8));
-        footer.setBackground(UiUtils.roundedRect(0xFFEDE9FE, UiUtils.dp(this, 20), 0xFFDDD6FE, UiUtils.dp(this, 1)));
-        LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        footLp.topMargin = UiUtils.dp(this, 10);
-        footLp.bottomMargin = UiUtils.dp(this, 4);
-        content.addView(footer, footLp);
+        // Full-width Color by Number banner card
+        LinearLayout cbnCard = new LinearLayout(this);
+        cbnCard.setOrientation(LinearLayout.HORIZONTAL);
+        cbnCard.setGravity(Gravity.CENTER_VERTICAL);
+        cbnCard.setPadding(UiUtils.dp(this, 14), UiUtils.dp(this, 10),
+                UiUtils.dp(this, 14), UiUtils.dp(this, 13));
+        cbnCard.setBackground(UiUtils.toyCard(this, 0xFF3B82F6, 0xFF1D4ED8, 20));
+        UiUtils.attachBounce(cbnCard);
+        cbnCard.setOnClickListener(v -> {
+            sfx.playPop();
+            showColorByNumberPicker();
+        });
+
+        ModeIconView cbnIcon = new ModeIconView(this, ModeIconView.KIND_CBN);
+        LinearLayout.LayoutParams cbnIconLp = new LinearLayout.LayoutParams(
+                UiUtils.dp(this, 44), UiUtils.dp(this, 44));
+        cbnIconLp.rightMargin = UiUtils.dp(this, 12);
+        cbnCard.addView(cbnIcon, cbnIconLp);
+
+        LinearLayout cbnText = new LinearLayout(this);
+        cbnText.setOrientation(LinearLayout.VERTICAL);
+        TextView cbnTitle = new TextView(this);
+        cbnTitle.setText("Color by Number");
+        cbnTitle.setTextSize(17);
+        cbnTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        cbnTitle.setTextColor(Color.WHITE);
+        cbnText.addView(cbnTitle);
+        TextView cbnSub = new TextView(this);
+        cbnSub.setText("Match numbers 1\u20135 across 6 fun pages!");
+        cbnSub.setTextSize(13);
+        cbnSub.setTextColor(0xEEFFFFFF);
+        cbnText.addView(cbnSub);
+        cbnCard.addView(cbnText, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView cbnArrow = new TextView(this);
+        cbnArrow.setText("Play \u25B6");
+        cbnArrow.setTextSize(13);
+        cbnArrow.setTypeface(Typeface.DEFAULT_BOLD);
+        cbnArrow.setTextColor(0xFF1D4ED8);
+        cbnArrow.setPadding(UiUtils.dp(this, 10), UiUtils.dp(this, 6),
+                UiUtils.dp(this, 10), UiUtils.dp(this, 6));
+        cbnArrow.setBackground(UiUtils.roundedRect(Color.WHITE, UiUtils.dp(this, 14), 0, 0));
+        cbnCard.addView(cbnArrow);
+
+        LinearLayout.LayoutParams cbnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        int cm = UiUtils.dp(this, 7);
+        cbnLp.setMargins(cm, UiUtils.dp(this, 6), cm, UiUtils.dp(this, 2));
+        content.addView(cbnCard, cbnLp);
 
         root.addView(content);
         setContentView(root);
@@ -273,6 +310,123 @@ public class MainActivity extends Activity {
     }
 
     private void showColoringPicker() {
+        LinearLayout wrapper = new LinearLayout(this);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        int wp = UiUtils.dp(this, 12);
+        wrapper.setPadding(wp, UiUtils.dp(this, 8), wp, UiUtils.dp(this, 4));
+
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabRow.setGravity(Gravity.CENTER_VERTICAL);
+        tabScroll.addView(tabRow);
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        trLp.bottomMargin = UiUtils.dp(this, 8);
+        wrapper.addView(tabScroll, trLp);
+
+        ScrollView scroll = new ScrollView(this);
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(2);
+        int gp = UiUtils.dp(this, 4);
+        grid.setPadding(gp, gp, gp, gp);
+        scroll.addView(grid);
+        wrapper.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, UiUtils.dp(this, 360)));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Coloring Packs (18 Pages)")
+                .setView(wrapper)
+                .setNegativeButton("Cancel", null)
+                .create();
+
+        ColoringPacks.Pack[] packs = ColoringPacks.Pack.values();
+        TextView[] tabBtns = new TextView[packs.length];
+        final ColoringPacks.Pack[] activePack = {ColoringPacks.Pack.ANIMALS};
+        Runnable[] populate = new Runnable[1];
+
+        populate[0] = () -> {
+            for (int p = 0; p < packs.length; p++) {
+                boolean sel = packs[p] == activePack[0];
+                tabBtns[p].setBackground(UiUtils.toyCard(this,
+                        sel ? 0xFF1EC6B6 : Color.WHITE,
+                        sel ? 0xFF0E9488 : 0xFFD6CEE8, 14));
+                tabBtns[p].setTextColor(sel ? Color.WHITE : 0xFF2B2340);
+            }
+            grid.removeAllViews();
+            int[] indices = ColoringPacks.getIndices(activePack[0]);
+            for (int k = 0; k < indices.length; k++) {
+                final int idx = indices[k];
+                LinearLayout item = new LinearLayout(this);
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setGravity(Gravity.CENTER);
+                int ip = UiUtils.dp(this, 10);
+                item.setPadding(ip, ip, ip, ip);
+                item.setBackground(UiUtils.toyCard(this, 0xFFF0FDFA, 0xFF99F6E4, 18));
+                UiUtils.attachBounce(item);
+
+                TemplatePreviewView preview = new TemplatePreviewView(this, true, idx);
+                item.addView(preview, new LinearLayout.LayoutParams(
+                        UiUtils.dp(this, 104), UiUtils.dp(this, 104)));
+
+                TextView label = new TextView(this);
+                label.setText(SceneTemplates.COLORING_NAMES[idx]);
+                label.setTextSize(15);
+                label.setTypeface(Typeface.DEFAULT_BOLD);
+                label.setTextColor(0xFF2B2340);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                llp.topMargin = UiUtils.dp(this, 4);
+                item.addView(label, llp);
+
+                item.setOnClickListener(v -> {
+                    sfx.playPop();
+                    dialog.dismiss();
+                    Intent intent = new Intent(this, DrawingActivity.class);
+                    intent.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.COLORING.name());
+                    intent.putExtra(DrawingActivity.EXTRA_TEMPLATE_INDEX, idx);
+                    startActivity(intent);
+                });
+
+                GridLayout.LayoutParams glp = new GridLayout.LayoutParams(
+                        GridLayout.spec(k / 2), GridLayout.spec(k % 2, 1f));
+                glp.width = 0;
+                int m = UiUtils.dp(this, 6);
+                glp.setMargins(m, m, m, m);
+                grid.addView(item, glp);
+            }
+            scroll.scrollTo(0, 0);
+        };
+
+        for (int p = 0; p < packs.length; p++) {
+            final ColoringPacks.Pack pack = packs[p];
+            TextView tab = new TextView(this);
+            tab.setText(pack.label + " (" + ColoringPacks.getIndices(pack).length + ")");
+            tab.setTextSize(13);
+            tab.setSingleLine(true);
+            tab.setTypeface(Typeface.DEFAULT_BOLD);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(UiUtils.dp(this, 12), UiUtils.dp(this, 8),
+                    UiUtils.dp(this, 12), UiUtils.dp(this, 11));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (p < packs.length - 1) lp.rightMargin = UiUtils.dp(this, 6);
+            UiUtils.attachBounce(tab);
+            tab.setOnClickListener(v -> {
+                sfx.playPop();
+                activePack[0] = pack;
+                populate[0].run();
+            });
+            tabBtns[p] = tab;
+            tabRow.addView(tab, lp);
+        }
+
+        populate[0].run();
+        dialog.show();
+    }
+
+    private void showColorByNumberPicker() {
         ScrollView scroll = new ScrollView(this);
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(2);
@@ -281,30 +435,30 @@ public class MainActivity extends Activity {
         scroll.addView(grid);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Pick a Coloring Page! (12)")
+                .setTitle("Color by Number (6 Pages)")
                 .setView(scroll)
                 .setNegativeButton("Cancel", null)
                 .create();
 
-        for (int i = 0; i < SceneTemplates.COLORING_COUNT; i++) {
+        for (int i = 0; i < ColorByNumberPages.PAGE_COUNT; i++) {
             final int idx = i;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
             int ip = UiUtils.dp(this, 10);
             item.setPadding(ip, ip, ip, ip);
-            item.setBackground(UiUtils.toyCard(this, 0xFFF0FDFA, 0xFF99F6E4, 18));
+            item.setBackground(UiUtils.toyCard(this, 0xFFEFF6FF, 0xFF93C5FD, 18));
             UiUtils.attachBounce(item);
 
-            TemplatePreviewView preview = new TemplatePreviewView(this, true, idx);
+            CbnPreviewView preview = new CbnPreviewView(this, idx);
             item.addView(preview, new LinearLayout.LayoutParams(
                     UiUtils.dp(this, 104), UiUtils.dp(this, 104)));
 
             TextView label = new TextView(this);
-            label.setText(SceneTemplates.COLORING_NAMES[i]);
+            label.setText(ColorByNumberPages.PAGE_NAMES[i]);
             label.setTextSize(15);
             label.setTypeface(Typeface.DEFAULT_BOLD);
-            label.setTextColor(0xFF2B2340);
+            label.setTextColor(0xFF1E3A8A);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             llp.topMargin = UiUtils.dp(this, 4);
@@ -314,7 +468,7 @@ public class MainActivity extends Activity {
                 sfx.playPop();
                 dialog.dismiss();
                 Intent intent = new Intent(this, DrawingActivity.class);
-                intent.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.COLORING.name());
+                intent.putExtra(DrawingActivity.EXTRA_MODE, DrawingView.Mode.COLOR_BY_NUMBER.name());
                 intent.putExtra(DrawingActivity.EXTRA_TEMPLATE_INDEX, idx);
                 startActivity(intent);
             });
@@ -336,14 +490,17 @@ public class MainActivity extends Activity {
         int wp = UiUtils.dp(this, 12);
         wrapper.setPadding(wp, UiUtils.dp(this, 8), wp, UiUtils.dp(this, 4));
 
-        // Category tabs: Shapes (6) | A-Z (26) | 0-9 (10)
+        // Scrollable category tabs: Shapes (6) | A-Z (26) | a-z (26) | Cursive (26) | 0-9 (10)
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout tabRow = new LinearLayout(this);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        tabRow.setGravity(Gravity.CENTER);
+        tabRow.setGravity(Gravity.CENTER_VERTICAL);
+        tabScroll.addView(tabRow);
         LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         trLp.bottomMargin = UiUtils.dp(this, 8);
-        wrapper.addView(tabRow, trLp);
+        wrapper.addView(tabScroll, trLp);
 
         ScrollView scroll = new ScrollView(this);
         GridLayout grid = new GridLayout(this);
@@ -355,7 +512,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, UiUtils.dp(this, 360)));
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Trace & Learn (42 Packs)")
+                .setTitle("Trace & Learn (94 Packs)")
                 .setView(wrapper)
                 .setNegativeButton("Cancel", null)
                 .create();
@@ -424,12 +581,13 @@ public class MainActivity extends Activity {
             TextView tab = new TextView(this);
             tab.setText(cat.label + " (" + TraceCatalog.getCategoryCount(cat) + ")");
             tab.setTextSize(13);
+            tab.setSingleLine(true);
             tab.setTypeface(Typeface.DEFAULT_BOLD);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(UiUtils.dp(this, 8), UiUtils.dp(this, 8),
-                    UiUtils.dp(this, 8), UiUtils.dp(this, 11));
+            tab.setPadding(UiUtils.dp(this, 12), UiUtils.dp(this, 8),
+                    UiUtils.dp(this, 12), UiUtils.dp(this, 11));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (c < cats.length - 1) lp.rightMargin = UiUtils.dp(this, 6);
             UiUtils.attachBounce(tab);
             tab.setOnClickListener(v -> {
@@ -551,6 +709,7 @@ public class MainActivity extends Activity {
         static final int KIND_GALLERY = 3;
         static final int KIND_SCRATCH = 4;
         static final int KIND_RANGOLI = 5;
+        static final int KIND_CBN = 6;
         private final int kind;
 
         ModeIconView(Context ctx, int kind) {
@@ -642,6 +801,23 @@ public class MainActivity extends Activity {
                 canvas.drawCircle(cx, cy, r * 0.22f, p);
                 p.setColor(0xFFFF3B6B);
                 canvas.drawCircle(cx, cy, r * 0.10f, p);
+            } else if (kind == KIND_CBN) {
+                // Playful numbered paint dots (1, 2, 3)
+                int[] cols = {0xFFFF3B6B, 0xFFFFC93C, 0xFF1EC6B6};
+                float[] ox = {-r * 0.36f, r * 0.36f, 0f};
+                float[] oy = {-r * 0.20f, -r * 0.20f, r * 0.36f};
+                Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+                txt.setTypeface(Typeface.DEFAULT_BOLD);
+                txt.setTextAlign(Paint.Align.CENTER);
+                txt.setTextSize(r * 0.34f);
+                Paint.FontMetrics fm = txt.getFontMetrics();
+                float dy = -(fm.ascent + fm.descent) * 0.5f;
+                for (int i = 0; i < 3; i++) {
+                    p.setColor(cols[i]);
+                    canvas.drawCircle(cx + ox[i], cy + oy[i], r * 0.30f, p);
+                    txt.setColor(i == 1 ? 0xFF78350F : Color.WHITE);
+                    canvas.drawText(String.valueOf(i + 1), cx + ox[i], cy + oy[i] + dy, txt);
+                }
             } else {
                 // Polaroid gallery preview
                 p.setColor(0xFFE0F2FE);
@@ -696,6 +872,32 @@ public class MainActivity extends Activity {
                 p.setPathEffect(new DashPathEffect(new float[]{8f, 10f}, 0f));
                 canvas.drawPath(path, p);
             }
+        }
+    }
+
+    /** Mini preview thumbnail for the Color by Number picker. */
+    private static class CbnPreviewView extends View {
+        private final int pageIndex;
+
+        CbnPreviewView(Context ctx, int pageIndex) {
+            super(ctx);
+            this.pageIndex = pageIndex;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            java.util.List<ColorByNumberPages.PaintRegion> regions =
+                    ColorByNumberPages.buildPage(pageIndex, w, h);
+            // Preview lightly tinted so each page looks inviting!
+            for (ColorByNumberPages.PaintRegion r : regions) {
+                int c = ColorByNumberPages.KEY_COLORS[r.targetNumber - 1];
+                r.filledColor = Color.argb(65, Color.red(c), Color.green(c), Color.blue(c));
+            }
+            ColorByNumberPages.drawRegions(canvas, regions, w, h);
         }
     }
 }

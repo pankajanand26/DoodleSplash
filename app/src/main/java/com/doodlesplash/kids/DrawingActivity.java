@@ -42,13 +42,15 @@ public class DrawingActivity extends Activity {
 
     private static final float[] BRUSH_SIZES = {12f, 24f, 40f};
     private static final String[] TOOL_LABELS = {
-            "Crayon", "Rainbow", "Neon", "Sparkle", "Fill", "Eraser", "Stickers"
+            "Crayon", "Rainbow", "Neon", "Sparkle", "Roller", "Fireworks", "Fill", "Eraser", "Stickers"
     };
     private static final DrawingView.Tool[] TOOLS = {
             DrawingView.Tool.CRAYON,
             DrawingView.Tool.RAINBOW,
             DrawingView.Tool.NEON,
             DrawingView.Tool.SPARKLE,
+            DrawingView.Tool.ROLLER,
+            DrawingView.Tool.FIREWORKS,
             DrawingView.Tool.BUCKET,
             DrawingView.Tool.ERASER,
             DrawingView.Tool.STICKER
@@ -75,17 +77,24 @@ public class DrawingActivity extends Activity {
     private TextView mirrorBtn;
     private TextView bgBtn;
     private TextView muteBtn;
+    private TextView scratchPicBtn;
 
     private HorizontalScrollView paletteScroll;
     private HorizontalScrollView stickerScroll;
+    private HorizontalScrollView rollerScroll;
+    private LinearLayout cbnKeyBar;
     private final List<TextView> toolChips = new ArrayList<>();
     private final List<View> colorSwatches = new ArrayList<>();
     private final List<View> sizeButtons = new ArrayList<>();
     private final List<View> stickerButtons = new ArrayList<>();
+    private final List<View> rollerButtons = new ArrayList<>();
+    private final List<TextView> cbnKeyButtons = new ArrayList<>();
 
     private int selectedColorIdx = 0;
     private int selectedSizeIdx = 1;
     private int selectedStickerIdx = 0;
+    private int selectedRollerIdx = 0;
+    private int selectedCbnKeyIdx = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -188,8 +197,9 @@ public class DrawingActivity extends Activity {
 
         root.addView(optionsRow, optLp);
 
-        // --- OPTIONAL TEMPLATE / TRACE PROGRESS BAR ---
-        if (mode == DrawingView.Mode.COLORING || mode == DrawingView.Mode.TRACE) {
+        // --- OPTIONAL TEMPLATE / TRACE / CBN / SCRATCH PROGRESS BAR ---
+        if (mode == DrawingView.Mode.COLORING || mode == DrawingView.Mode.TRACE
+                || mode == DrawingView.Mode.COLOR_BY_NUMBER) {
             LinearLayout subBar = new LinearLayout(this);
             subBar.setOrientation(LinearLayout.HORIZONTAL);
             subBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -198,8 +208,7 @@ public class DrawingActivity extends Activity {
 
             subBar.addView(makeActionPill("\u25C0", 0xFFFFFFFF, 0xFFD6CEE8, 0xFF2B2340, v -> {
                 sfx.playPop();
-                int count = drawingView.getMode() == DrawingView.Mode.COLORING
-                        ? SceneTemplates.COLORING_COUNT : SceneTemplates.TRACE_COUNT;
+                int count = templateCountForMode(drawingView.getMode());
                 int next = (drawingView.getTemplateIndex() - 1 + count) % count;
                 drawingView.setTemplateIndex(next);
                 updateTemplateLabel(true);
@@ -237,12 +246,21 @@ public class DrawingActivity extends Activity {
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 pctLp.rightMargin = UiUtils.dp(this, 6);
                 subBar.addView(tracePctText, pctLp);
+            } else if (mode == DrawingView.Mode.COLOR_BY_NUMBER) {
+                tracePctText = new TextView(this);
+                tracePctText.setText("0/0");
+                tracePctText.setTextSize(13);
+                tracePctText.setTypeface(Typeface.DEFAULT_BOLD);
+                tracePctText.setTextColor(0xFF1D4ED8);
+                LinearLayout.LayoutParams pctLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                pctLp.rightMargin = UiUtils.dp(this, 6);
+                subBar.addView(tracePctText, pctLp);
             }
 
             subBar.addView(makeActionPill("\u25B6", 0xFFFFFFFF, 0xFFD6CEE8, 0xFF2B2340, v -> {
                 sfx.playPop();
-                int count = drawingView.getMode() == DrawingView.Mode.COLORING
-                        ? SceneTemplates.COLORING_COUNT : SceneTemplates.TRACE_COUNT;
+                int count = templateCountForMode(drawingView.getMode());
                 int next = (drawingView.getTemplateIndex() + 1) % count;
                 drawingView.setTemplateIndex(next);
                 updateTemplateLabel(true);
@@ -254,22 +272,25 @@ public class DrawingActivity extends Activity {
             LinearLayout scratchBar = new LinearLayout(this);
             scratchBar.setOrientation(LinearLayout.HORIZONTAL);
             scratchBar.setGravity(Gravity.CENTER_VERTICAL);
-            scratchBar.setPadding(UiUtils.dp(this, 10), UiUtils.dp(this, 5),
-                    UiUtils.dp(this, 10), UiUtils.dp(this, 5));
+            scratchBar.setPadding(UiUtils.dp(this, 6), UiUtils.dp(this, 4),
+                    UiUtils.dp(this, 6), UiUtils.dp(this, 4));
 
-            TextView sLabel = new TextView(this);
-            sLabel.setText("Scratch to reveal rainbow!");
-            sLabel.setTextSize(13);
-            sLabel.setTypeface(Typeface.DEFAULT_BOLD);
-            sLabel.setTextColor(0xFF6B21A8);
-            scratchBar.addView(sLabel, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            scratchPicBtn = makeActionPill("Pic: " + SceneTemplates.HIDDEN_PIC_NAMES[0],
+                    0xFFF5F3FF, 0xFFC4B5FD, 0xFF5B21B6, v -> {
+                        sfx.playPop();
+                        int pIdx = drawingView.cycleScratchPicture();
+                        scratchPicBtn.setText("Pic: " + SceneTemplates.HIDDEN_PIC_NAMES[pIdx]);
+                    });
+            scratchBar.addView(scratchPicBtn);
+
+            View gap = new View(this);
+            scratchBar.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
 
             traceBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
             traceBar.setMax(100);
             traceBar.setProgress(0);
             LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
-                    UiUtils.dp(this, 96), UiUtils.dp(this, 12));
+                    UiUtils.dp(this, 88), UiUtils.dp(this, 12));
             pblp.rightMargin = UiUtils.dp(this, 6);
             scratchBar.addView(traceBar, pblp);
 
@@ -294,7 +315,8 @@ public class DrawingActivity extends Activity {
 
         drawingView = new DrawingView(this);
         drawingView.setSoundEffects(sfx);
-        drawingView.setBrushColor(PALETTE[selectedColorIdx]);
+        drawingView.setBrushColor(mode == DrawingView.Mode.COLOR_BY_NUMBER
+                ? ColorByNumberPages.KEY_COLORS[0] : PALETTE[selectedColorIdx]);
         drawingView.setBrushSizePx(BRUSH_SIZES[selectedSizeIdx]);
         drawingView.setOnTraceProgressListener((pct, completedNow) -> {
             if (traceBar != null) traceBar.setProgress(pct);
@@ -306,6 +328,18 @@ public class DrawingActivity extends Activity {
                 confetti.celebrate("Yay! " + item.title + "!",
                         "+1 \u2605 Earned!  Total Stars: " + stars);
                 if (voice != null) voice.speak("Awesome! You traced the " + item.title + "!");
+            }
+        });
+        drawingView.setOnColorByNumberProgressListener((matched, total, completedNow) -> {
+            if (tracePctText != null) tracePctText.setText(matched + "/" + total);
+            if (completedNow) {
+                int stars = StorageHelper.addStars(this, 1);
+                sfx.playCelebration();
+                String name = ColorByNumberPages.PAGE_NAMES[
+                        drawingView.getTemplateIndex() % ColorByNumberPages.PAGE_COUNT];
+                confetti.celebrate("Yay! " + name + "!",
+                        "+1 \u2605 Earned!  Total Stars: " + stars);
+                if (voice != null) voice.speak("Hooray! You colored the " + name + "!");
             }
         });
         drawingView.setOnScratchProgressListener((pct, milestone50, milestone80) -> {
@@ -403,6 +437,9 @@ public class DrawingActivity extends Activity {
             sizeRow.addView(holder, new LinearLayout.LayoutParams(box, box));
         }
         toolRowWrap.addView(sizeRow);
+        if (sessionMode == DrawingView.Mode.COLOR_BY_NUMBER) {
+            toolRowWrap.setVisibility(View.GONE);
+        }
         root.addView(toolRowWrap);
 
         // --- COLOR PALETTE STRIP ---
@@ -431,12 +468,73 @@ public class DrawingActivity extends Activity {
                     selectTool(0);
                 } else {
                     refreshColorSwatches();
+                    refreshRollerButtons();
                 }
             });
             colorSwatches.add(swatch);
             paletteRow.addView(swatch, slp);
         }
         root.addView(paletteScroll);
+
+        // --- PATTERN ROLLER STRIP (shown when Roller tool is active) ---
+        rollerScroll = new HorizontalScrollView(this);
+        rollerScroll.setHorizontalScrollBarEnabled(false);
+        rollerScroll.setVisibility(View.GONE);
+        LinearLayout rollerRow = new LinearLayout(this);
+        rollerRow.setOrientation(LinearLayout.HORIZONTAL);
+        rollerRow.setGravity(Gravity.CENTER_VERTICAL);
+        rollerRow.setPadding(UiUtils.dp(this, 2), UiUtils.dp(this, 6),
+                UiUtils.dp(this, 2), UiUtils.dp(this, 2));
+        rollerScroll.addView(rollerRow);
+
+        for (int i = 0; i < DrawingView.ROLLER_COUNT; i++) {
+            final int idx = i;
+            RollerThumbView thumb = new RollerThumbView(this, idx);
+            int s = UiUtils.dp(this, 42);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(s, s);
+            slp.rightMargin = UiUtils.dp(this, 8);
+            UiUtils.attachBounce(thumb);
+            thumb.setOnClickListener(v -> {
+                sfx.playPop();
+                selectedRollerIdx = idx;
+                drawingView.setRollerPattern(idx);
+                refreshRollerButtons();
+            });
+            rollerButtons.add(thumb);
+            rollerRow.addView(thumb, slp);
+        }
+        root.addView(rollerScroll);
+
+        // --- COLOR BY NUMBER KEY BAR (1..5 matching paint buckets) ---
+        cbnKeyBar = new LinearLayout(this);
+        cbnKeyBar.setOrientation(LinearLayout.HORIZONTAL);
+        cbnKeyBar.setGravity(Gravity.CENTER);
+        cbnKeyBar.setPadding(UiUtils.dp(this, 6), UiUtils.dp(this, 8),
+                UiUtils.dp(this, 6), UiUtils.dp(this, 4));
+        cbnKeyBar.setVisibility(sessionMode == DrawingView.Mode.COLOR_BY_NUMBER
+                ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < ColorByNumberPages.KEY_COLORS.length; i++) {
+            final int idx = i;
+            TextView keyBtn = new TextView(this);
+            keyBtn.setText(ColorByNumberPages.KEY_NAMES[i]);
+            keyBtn.setTextSize(19);
+            keyBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            keyBtn.setGravity(Gravity.CENTER);
+            keyBtn.setTextColor(i == 1 ? 0xFF78350F : Color.WHITE);
+            int sz = UiUtils.dp(this, 50);
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(sz, sz);
+            klp.setMargins(UiUtils.dp(this, 7), 0, UiUtils.dp(this, 7), 0);
+            UiUtils.attachBounce(keyBtn);
+            keyBtn.setOnClickListener(v -> {
+                sfx.playPop();
+                selectedCbnKeyIdx = idx;
+                drawingView.setBrushColor(ColorByNumberPages.KEY_COLORS[idx]);
+                refreshCbnKeys();
+            });
+            cbnKeyButtons.add(keyBtn);
+            cbnKeyBar.addView(keyBtn, klp);
+        }
+        root.addView(cbnKeyBar);
 
         // --- STICKER STRIP (shown when Stickers tool is active) ---
         stickerScroll = new HorizontalScrollView(this);
@@ -476,14 +574,18 @@ public class DrawingActivity extends Activity {
         setContentView(outer);
         updateBgButton(0);
         updateMirrorButton(drawingView.getSymmetry());
-        if (sessionMode == DrawingView.Mode.SCRATCH_OFF) {
+        if (sessionMode == DrawingView.Mode.SCRATCH_OFF
+                || sessionMode == DrawingView.Mode.COLOR_BY_NUMBER) {
             paletteScroll.setVisibility(View.GONE);
             stickerScroll.setVisibility(View.GONE);
+            rollerScroll.setVisibility(View.GONE);
         }
         refreshToolChips();
         refreshColorSwatches();
         refreshSizeButtons();
         refreshStickerButtons();
+        refreshRollerButtons();
+        refreshCbnKeys();
     }
 
     private void selectTool(int idx) {
@@ -492,13 +594,20 @@ public class DrawingActivity extends Activity {
         drawingView.setTool(t);
         if (t == DrawingView.Tool.STICKER) {
             paletteScroll.setVisibility(View.GONE);
+            rollerScroll.setVisibility(View.GONE);
             stickerScroll.setVisibility(View.VISIBLE);
+        } else if (t == DrawingView.Tool.ROLLER && sessionMode != DrawingView.Mode.SCRATCH_OFF) {
+            paletteScroll.setVisibility(View.VISIBLE);
+            stickerScroll.setVisibility(View.GONE);
+            rollerScroll.setVisibility(View.VISIBLE);
         } else if (sessionMode == DrawingView.Mode.SCRATCH_OFF) {
             paletteScroll.setVisibility(View.GONE);
             stickerScroll.setVisibility(View.GONE);
+            rollerScroll.setVisibility(View.GONE);
         } else {
             paletteScroll.setVisibility(View.VISIBLE);
             stickerScroll.setVisibility(View.GONE);
+            rollerScroll.setVisibility(View.GONE);
         }
         refreshToolChips();
     }
@@ -554,6 +663,37 @@ public class DrawingActivity extends Activity {
         }
     }
 
+    private void refreshRollerButtons() {
+        for (int i = 0; i < rollerButtons.size(); i++) {
+            RollerThumbView v = (RollerThumbView) rollerButtons.get(i);
+            boolean sel = (i == selectedRollerIdx);
+            v.setBackground(UiUtils.roundedRect(
+                    sel ? 0xFFEDE9FE : Color.WHITE,
+                    UiUtils.dp(this, 12),
+                    sel ? 0xFF8B5CF6 : 0xFFE5DEF5,
+                    UiUtils.dp(this, sel ? 2.5f : 1.5f)));
+            v.setTint(PALETTE[selectedColorIdx]);
+        }
+    }
+
+    private void refreshCbnKeys() {
+        for (int i = 0; i < cbnKeyButtons.size(); i++) {
+            TextView b = cbnKeyButtons.get(i);
+            boolean sel = (i == selectedCbnKeyIdx);
+            int stroke = sel ? 0xFF1F2937 : 0x441F2937;
+            b.setBackground(UiUtils.circle(ColorByNumberPages.KEY_COLORS[i],
+                    stroke, UiUtils.dp(this, sel ? 4f : 1.5f)));
+            b.setScaleX(sel ? 1.16f : 1f);
+            b.setScaleY(sel ? 1.16f : 1f);
+        }
+    }
+
+    private int templateCountForMode(DrawingView.Mode m) {
+        if (m == DrawingView.Mode.COLORING) return SceneTemplates.COLORING_COUNT;
+        if (m == DrawingView.Mode.COLOR_BY_NUMBER) return ColorByNumberPages.PAGE_COUNT;
+        return SceneTemplates.TRACE_COUNT;
+    }
+
     private void updateMirrorButton(DrawingView.Symmetry sym) {
         if (mirrorBtn == null) return;
         if (sym == DrawingView.Symmetry.NONE) {
@@ -584,6 +724,9 @@ public class DrawingActivity extends Activity {
         int idx = drawingView.getTemplateIndex();
         if (drawingView.getMode() == DrawingView.Mode.COLORING) {
             templateLabel.setText("Color: " + SceneTemplates.COLORING_NAMES[idx % SceneTemplates.COLORING_COUNT]);
+        } else if (drawingView.getMode() == DrawingView.Mode.COLOR_BY_NUMBER) {
+            int safe = idx % ColorByNumberPages.PAGE_COUNT;
+            templateLabel.setText("Color #" + (safe + 1) + ": " + ColorByNumberPages.PAGE_NAMES[safe]);
         } else {
             TraceCatalog.Item item = TraceCatalog.get(idx);
             int catPos = TraceCatalog.indexInCategory(idx) + 1;
@@ -701,6 +844,30 @@ public class DrawingActivity extends Activity {
             float r = Math.min(getWidth(), getHeight()) * 0.36f;
             StickerRenderer.drawSticker(canvas, stickerIndex, getWidth() * 0.5f,
                     getHeight() * 0.5f, r, 0);
+        }
+    }
+
+    private static class RollerThumbView extends View {
+        private final int patternIndex;
+        private int tint = 0xFFFF3B6B;
+
+        RollerThumbView(Context ctx, int patternIndex) {
+            super(ctx);
+            this.patternIndex = patternIndex;
+        }
+
+        void setTint(int color) {
+            this.tint = color;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float r = Math.min(getWidth(), getHeight()) * 0.31f;
+            int displayColor = (tint == 0xFFFFFFFF) ? 0xFF6B5E86 : tint;
+            DrawingView.drawRollerIcon(canvas, patternIndex, getWidth() * 0.5f,
+                    getHeight() * 0.5f, r, displayColor, 0f);
         }
     }
 }

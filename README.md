@@ -4,12 +4,13 @@ A cheerful, tactile, zero-dependency native Android drawing game built for kids 
 
 ## Features
 - **Free Draw** — Blank sketchbook for open-ended creativity.
-- **Coloring Fun (12 Pages)** — 12 crisp vector coloring pages (*Rocket, Dino, House, Fish, Cat, Butterfly, Robot, Cupcake, Sailboat, Ice Cream, Teddy Bear, Diya Lamp*) rendered freshly on top with high-contrast outlines (black with a subtle white halo on light paper; white on Night) so lines stay sharp over any color and guide flood-fill cleanly.
-- **Trace & Learn (42 Packs)** — Tabbed picker with **Shapes (6)**, **Full A–Z Letters (26)**, and **0–9 Numbers (10)**, start-dot hint, live percentage tracking, glowing checkpoints, built-in Android `TextToSpeech` voice prompts (tap the title to replay!), and a joyful completion celebration (triple confetti/star/heart cannons, spinning golden sunburst, bouncing star medallion banner, fanfare, and earned ★!).
-- **Scratch Art (Rainbow Foil Mode)** — Dark starry scratch coat hiding an animated shimmering rainbow gradient with twinkling stars underneath; dragging sprays flying metallic foil flakes & rainbow sparkle particles (with **Scratch**, **Star Cut**, and **Stickers** tools), gentle twinkle chimes, a live **reveal progress bar** (celebrating with the golden medallion + ★ rewards at 50% and 80%!), 4 foil themes (**Classic, Pastel, Aurora, Silver**), and a golden sparkle curtain wipe on **Re-coat**!
+- **Coloring Fun (18 Pages in 4 Theme Packs)** — 18 crisp vector coloring pages organized into **Animals** (*Dino, Fish, Cat, Teddy Bear, Elephant, Lion*), **Space & Rides** (*Rocket, Robot, Sailboat, UFO, Car*), **Treats** (*Cupcake, Ice Cream, Birthday Cake*), and **Home & Festive** (*House, Butterfly, Diya Lamp, Kite*), rendered freshly on top with high-contrast outlines (black with a subtle white halo on light paper; white on Night) so lines stay sharp over any color and guide flood-fill cleanly.
+- **Color by Number (6 Pages)** — Leak-proof closed vector regions (*Flower, Rocket, House, Butterfly, Fish, Diya Lamp*) with a matching **1–5 numbered color key**, exact `Region` hit-testing, live match counter, undo/redo, and joyful completion celebration!
+- **Trace & Learn (94 Packs)** — Scrollable tabbed picker with **Shapes (6)**, **Uppercase A–Z (26)**, **Lowercase a–z (26)**, **Cursive a–z (26)**, and **0–9 Numbers (10)** — complete with next-dot guidance, per-contour completion verification (`>= 92%` overall & `>= 80%` on every contour), built-in Android `TextToSpeech` voice prompts (tap the title to replay!), and a joyful completion celebration (triple confetti/star/heart cannons, spinning golden sunburst, bouncing star medallion banner, fanfare, and earned ★!).
+- **Hidden Picture Scratch Art** — Dark starry scratch coat hiding an animated shimmering rainbow gradient with twinkling stars **and selectable hidden illustrations** (*Rainbow, Dino, Rocket, Butterfly, Elephant, Diya Lamp, Cake*)! Dragging sprays flying metallic foil flakes & rainbow sparkle particles (with **Scratch**, **Star Cut**, and **Stickers** tools), gentle twinkle chimes, a live **reveal progress bar** (celebrating at 50% and 80%!), 4 foil themes (**Classic, Pastel, Aurora, Silver**), and a golden sparkle curtain wipe on **Re-coat**!
 - **My Gallery** — Save drawings internally (re-open to keep painting or delete) and export PNGs to `Pictures/DoodleSplash` via scoped `MediaStore`.
-- **7 Playful Tools** — Crayon, Rainbow Magic, Neon Glow (works on both light paper and Night chalkboard without auto-switching backgrounds), Sparkle/Glitter, Paint Bucket (BFS scanline flood-fill respecting coloring outlines), Eraser, and **24 scalable vector Stickers** (*Star, Heart, Smile, Sun, Cloud, Flower, Paw, Butterfly, Crown, Rocket, Rainbow, Moon, Ice Cream, Cupcake, Balloon, Donut, Music, Diamond, Umbrella, Car, Teddy, Ladybug, Diya, Frog*).
-- **Symmetry & 6× / 8× Rangoli Mode** — Toggle between `1×`, `2× Mirror`, `4× Magic`, **`6× Rangoli`** (60° lotus), and **`8× Rangoli`** (45° mandala) radial symmetry (with a quick-launch home card chooser and delicate radial guide lines — works with Scratch Art too!).
+- **9 Playful Tools** — Crayon, Rainbow Magic, Neon Glow (works on both light paper and Night chalkboard without auto-switching backgrounds), Sparkle/Glitter, **Pattern Roller** (evenly spaced trails of *Stars, Hearts, Flowers, Paws, Bubbles, Diamonds, Rainbows, Leaves* in any color & symmetry), **Fireworks Brush** (live blooming multi-ring starburst explosions + glowing permanent marks), Paint Bucket (BFS scanline flood-fill respecting coloring outlines), Eraser, and **24 scalable vector Stickers** (*Star, Heart, Smile, Sun, Cloud, Flower, Paw, Butterfly, Crown, Rocket, Rainbow, Moon, Ice Cream, Cupcake, Balloon, Donut, Music, Diamond, Umbrella, Car, Teddy, Ladybug, Diya, Frog*).
+- **Symmetry & 6× / 8× Rangoli Mode** — Toggle between `1×`, `2× Mirror`, `4× Magic`, **`6× Rangoli`** (60° lotus), and **`8× Rangoli`** (45° mandala) radial symmetry (with a quick-launch home card chooser and delicate radial guide lines — works with Roller, Fireworks & Scratch Art too!).
 - **Paper Backgrounds** — White Paper, Cream Sketchpad (with subtle polka dots), Sky Pastel, and Night Chalkboard, accessible from an always-visible **Paper** pill button.
 - **Android 15+ Edge-to-Edge Safe** — Proper `WindowInsets` padding and light system bar icons across all screens so the status bar, notch, and bottom navigation bar never overlap controls.
 - **Undo / Redo**, **Clear / Re-coat Confirmation**, **12-color palette**, **3 brush sizes**, **Confetti celebrations**, and **synthesized PCM sound effects** with mute toggle.
@@ -23,12 +24,14 @@ DoodleSplash/
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/doodlesplash/kids/
-│       │   ├── MainActivity.java        # Animated 2x3 home screen & tabbed template pickers
-│       │   ├── DrawingActivity.java     # Studio UI, tools, palette, stickers, trace bar, TTS
+│       │   ├── MainActivity.java        # Animated home screen, CBN banner & tabbed pickers
+│       │   ├── DrawingActivity.java     # Studio UI, tools, roller/sticker strips, CBN keys, TTS
 │       │   ├── GalleryActivity.java     # Local gallery grid
-│       │   ├── DrawingView.java         # Custom Canvas engine, Scratch Art, 6x/8x Rangoli, flood fill
-│       │   ├── SceneTemplates.java      # 12 coloring pages & trace guide rendering
-│       │   ├── TraceCatalog.java        # Full Shapes (6), A-Z (26), and 0-9 (10) trace vectors
+│       │   ├── DrawingView.java         # Canvas engine, Roller, Fireworks, CBN, Scratch Art, Rangoli
+│       │   ├── SceneTemplates.java      # 18 coloring pages, hidden scratch art & trace guide rendering
+│       │   ├── ColoringPacks.java       # 4 themed pack categories for Coloring Fun
+│       │   ├── ColorByNumberPages.java  # 6 closed-Region Color by Number pages & 1-5 key
+│       │   ├── TraceCatalog.java        # 94 trace vectors (Shapes, A-Z, a-z, Cursive, 0-9)
 │       │   ├── VoiceHelper.java         # Android TextToSpeech voice prompt wrapper
 │       │   ├── StickerRenderer.java     # 24 vector stickers
 │       │   ├── SoundEffects.java        # Zero-asset PCM AudioTrack sound synth

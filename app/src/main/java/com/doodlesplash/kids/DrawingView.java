@@ -23,19 +23,20 @@ import java.util.Random;
 
 /**
  * Core interactive kids drawing surface supporting:
- * - Crayon, Rainbow Magic, Neon Glow, Sparkle/Glitter, Paint Bucket, Eraser, Stickers
- * - Scratch-Off Rainbow Foil mode
- * - 2-way mirror, 4-way kaleidoscope, and 8-way radial Rangoli symmetry
- * - Coloring page high-contrast vector overlay & Trace & Learn (Shapes, A-Z, 0-9)
- * - Undo/Redo bitmap history stack
+ * - Crayon, Rainbow Magic, Neon Glow, Sparkle/Glitter, Pattern Roller, Fireworks Brush, Paint Bucket, Eraser, Stickers
+ * - Scratch-Off Rainbow Foil & Hidden Picture Scratch Art mode
+ * - Color by Number leak-proof Region-based tap coloring
+ * - 2-way mirror, 4-way kaleidoscope, 6-way & 8-way radial Rangoli symmetry
+ * - Coloring page high-contrast vector overlay & Trace & Learn (94 packs: Shapes, A-Z, a-z, Cursive, 0-9)
+ * - Undo/Redo history stack
  */
 public class DrawingView extends View {
     public enum Mode {
-        FREE_DRAW, COLORING, TRACE, SCRATCH_OFF
+        FREE_DRAW, COLORING, TRACE, SCRATCH_OFF, COLOR_BY_NUMBER
     }
 
     public enum Tool {
-        CRAYON, RAINBOW, NEON, SPARKLE, BUCKET, ERASER, STICKER
+        CRAYON, RAINBOW, NEON, SPARKLE, ROLLER, FIREWORKS, BUCKET, ERASER, STICKER
     }
 
     public enum Symmetry {
@@ -50,14 +51,30 @@ public class DrawingView extends View {
         void onProgress(int percent, boolean milestone50, boolean milestone80);
     }
 
+    public interface OnColorByNumberProgressListener {
+        void onProgress(int matched, int total, boolean completedNow);
+    }
+
     private static final class ScratchSpark {
         float x, y, vx, vy, size, angle, vAngle, life, maxLife;
         int color;
         int kind; // 0=foil flake, 1=rainbow star, 2=glow dot
     }
 
+    private static final class FireworkParticle {
+        float x, y, vx, vy, size, life, maxLife;
+        int color;
+        boolean ring; // true = expanding ring dot, false = trailing spark
+    }
+
+    public static final int ROLLER_COUNT = 8;
+    public static final String[] ROLLER_NAMES = {
+            "Stars", "Hearts", "Flowers", "Paws", "Bubbles", "Diamonds", "Rainbows", "Leaves"
+    };
+
     private static final int MAX_HISTORY = 14;
     private static final int MAX_SPARKS = 140;
+    private static final int MAX_FIREWORKS = 240;
     private static final int[] BG_COLORS = {
             0xFFFFFFFF, // Pure white paper
             0xFFFFF8E7, // Warm cream sketchpad
@@ -99,6 +116,8 @@ public class DrawingView extends View {
     private int brushColor = 0xFFFF5C8D;
     private float brushSizePx = 22f;
     private int selectedSticker = 0;
+    private int rollerPattern = 0;
+    private int scratchPictureIdx = 0;
 
     private Bitmap drawBitmap;
     private Canvas drawCanvas;
@@ -108,6 +127,8 @@ public class DrawingView extends View {
 
     private final Deque<Bitmap> undoStack = new ArrayDeque<>();
     private final Deque<Bitmap> redoStack = new ArrayDeque<>();
+    private final Deque<int[]> cbnUndoStack = new ArrayDeque<>();
+    private final Deque<int[]> cbnRedoStack = new ArrayDeque<>();
 
     private final Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -123,9 +144,19 @@ public class DrawingView extends View {
     private final Random random = new Random();
 
     private float lastX, lastY;
+    private float lastRollerX, lastRollerY;
     private float rainbowHue = 0f;
     private boolean isDrawing = false;
     private long lastSparkleSoundMs = 0L;
+    private long lastFireworkStampMs = 0L;
+
+    // Fireworks live burst particles
+    private final List<FireworkParticle> fireworkParticles = new ArrayList<>();
+
+    // Color by Number state
+    private List<ColorByNumberPages.PaintRegion> cbnRegions = new ArrayList<>();
+    private boolean cbnCelebrated = false;
+    private OnColorByNumberProgressListener cbnListener;
 
     // Trace & Learn state
     private Path tracePath;
@@ -194,14 +225,22 @@ public class DrawingView extends View {
         this.scratchListener = listener;
     }
 
+    public void setOnColorByNumberProgressListener(OnColorByNumberProgressListener listener) {
+        this.cbnListener = listener;
+    }
+
     public void configureSession(Mode mode, int templateIndex, Bitmap preload) {
         this.mode = mode;
         this.templateIndex = templateIndex;
         this.initialLoadBitmap = preload;
         this.traceCelebrated = false;
+        this.cbnCelebrated = false;
+        this.cbnUndoStack.clear();
+        this.cbnRedoStack.clear();
         this.scratchMilestone50 = false;
         this.scratchMilestone80 = false;
         this.scratchSparks.clear();
+        this.fireworkParticles.clear();
         if (getWidth() > 0 && getHeight() > 0) {
             rebuildBuffers(getWidth(), getHeight());
             invalidate();
@@ -211,8 +250,11 @@ public class DrawingView extends View {
     public void setTemplateIndex(int index) {
         this.templateIndex = index;
         this.traceCelebrated = false;
+        this.cbnCelebrated = false;
         undoStack.clear();
         redoStack.clear();
+        cbnUndoStack.clear();
+        cbnRedoStack.clear();
         if (getWidth() > 0 && getHeight() > 0) {
             rebuildBuffers(getWidth(), getHeight());
             invalidate();
@@ -227,7 +269,19 @@ public class DrawingView extends View {
     public int getBrushColor() { return brushColor; }
     public void setBrushSizePx(float px) { this.brushSizePx = px; }
     public void setSelectedSticker(int index) { this.selectedSticker = index; }
+    public void setRollerPattern(int index) { this.rollerPattern = Math.max(0, Math.min(ROLLER_COUNT - 1, index)); }
+    public int getRollerPattern() { return rollerPattern; }
+    public int getScratchPictureIndex() { return scratchPictureIdx; }
     public Symmetry getSymmetry() { return symmetry; }
+
+    public int cycleScratchPicture() {
+        scratchPictureIdx = (scratchPictureIdx + 1) % SceneTemplates.HIDDEN_PIC_COUNT;
+        if (mode == Mode.SCRATCH_OFF && getWidth() > 0 && getHeight() > 0) {
+            buildScratchRainbowBitmap(getWidth(), getHeight());
+            invalidate();
+        }
+        return scratchPictureIdx;
+    }
 
     public void setSymmetry(Symmetry sym) {
         this.symmetry = sym;
@@ -312,6 +366,16 @@ public class DrawingView extends View {
             outlineBitmap = null;
         }
 
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            cbnRegions = ColorByNumberPages.buildPage(templateIndex, w, h);
+            cbnCelebrated = false;
+            cbnUndoStack.clear();
+            cbnRedoStack.clear();
+            if (cbnListener != null) cbnListener.onProgress(0, cbnRegions.size(), false);
+        } else {
+            cbnRegions.clear();
+        }
+
         if (mode == Mode.TRACE) {
             tracePath = SceneTemplates.buildTracePath(templateIndex, w, h);
             SceneTemplates.TraceSample sample =
@@ -373,6 +437,9 @@ public class DrawingView extends View {
             }
         }
 
+        // Hidden Picture Scratch Art illustration beneath the foil!
+        SceneTemplates.drawHiddenScratchArt(rc, scratchPictureIdx, w, h);
+
         // Animated twinkle stars drifting over revealed rainbow areas
         int twinkleCount = 18;
         twinkleX = new float[twinkleCount];
@@ -431,7 +498,43 @@ public class DrawingView extends View {
         redoStack.clear();
     }
 
+    private int[] snapshotCbnColors() {
+        int[] arr = new int[cbnRegions.size()];
+        for (int i = 0; i < cbnRegions.size(); i++) arr[i] = cbnRegions.get(i).filledColor;
+        return arr;
+    }
+
+    private void restoreCbnColors(int[] arr) {
+        int n = Math.min(arr.length, cbnRegions.size());
+        for (int i = 0; i < n; i++) cbnRegions.get(i).filledColor = arr[i];
+        int matched = countCbnMatched();
+        cbnCelebrated = (matched == cbnRegions.size() && !cbnRegions.isEmpty());
+        if (cbnListener != null) cbnListener.onProgress(matched, cbnRegions.size(), false);
+    }
+
+    private int countCbnMatched() {
+        int matched = 0;
+        for (ColorByNumberPages.PaintRegion r : cbnRegions) {
+            if (r.isCorrect()) matched++;
+        }
+        return matched;
+    }
+
+    private void pushCbnUndoSnapshot() {
+        if (cbnRegions.isEmpty()) return;
+        cbnUndoStack.push(snapshotCbnColors());
+        while (cbnUndoStack.size() > MAX_HISTORY) cbnUndoStack.removeLast();
+        cbnRedoStack.clear();
+    }
+
     public boolean undo() {
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            if (cbnUndoStack.isEmpty()) return false;
+            cbnRedoStack.push(snapshotCbnColors());
+            restoreCbnColors(cbnUndoStack.pop());
+            invalidate();
+            return true;
+        }
         if (undoStack.isEmpty() || drawBitmap == null) return false;
         Bitmap current = drawBitmap.copy(Bitmap.Config.ARGB_8888, true);
         if (current != null) redoStack.push(current);
@@ -443,6 +546,13 @@ public class DrawingView extends View {
     }
 
     public boolean redo() {
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            if (cbnRedoStack.isEmpty()) return false;
+            cbnUndoStack.push(snapshotCbnColors());
+            restoreCbnColors(cbnRedoStack.pop());
+            invalidate();
+            return true;
+        }
         if (redoStack.isEmpty() || drawBitmap == null) return false;
         Bitmap current = drawBitmap.copy(Bitmap.Config.ARGB_8888, true);
         if (current != null) undoStack.push(current);
@@ -454,8 +564,18 @@ public class DrawingView extends View {
     }
 
     public void clearCanvas() {
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            pushCbnUndoSnapshot();
+            for (ColorByNumberPages.PaintRegion r : cbnRegions) r.filledColor = 0;
+            cbnCelebrated = false;
+            fireworkParticles.clear();
+            if (cbnListener != null) cbnListener.onProgress(0, cbnRegions.size(), false);
+            invalidate();
+            return;
+        }
         if (drawCanvas == null) return;
         pushUndoSnapshot();
+        fireworkParticles.clear();
         if (mode == Mode.SCRATCH_OFF) {
             fillScratchFoil(drawCanvas, drawBitmap.getWidth(), drawBitmap.getHeight());
             scratchMilestone50 = false;
@@ -486,6 +606,9 @@ public class DrawingView extends View {
             c.drawBitmap(scratchRainbowBitmap, 0, 0, null);
         } else {
             c.drawColor(BG_COLORS[bgIndex]);
+        }
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            ColorByNumberPages.drawRegions(c, cbnRegions, w, h);
         }
         if (drawBitmap != null) c.drawBitmap(drawBitmap, 0, 0, null);
         if (mode == Mode.COLORING) {
@@ -525,6 +648,11 @@ public class DrawingView extends View {
                     }
                 }
             }
+        }
+
+        // Color by Number vector regions sit cleanly beneath any optional decorations
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            ColorByNumberPages.drawRegions(canvas, cbnRegions, w, h);
         }
 
         // Trace guide sits behind user strokes so kids see their progress shine on top
@@ -581,6 +709,12 @@ public class DrawingView extends View {
         // Joyful flying foil flakes & rainbow sparkle particles
         if (!scratchSparks.isEmpty()) {
             drawScratchSparks(canvas, dt);
+            needsNextFrame = true;
+        }
+
+        // Blooming animated fireworks explosions
+        if (!fireworkParticles.isEmpty()) {
+            drawFireworkParticles(canvas, dt);
             needsNextFrame = true;
         }
 
@@ -712,6 +846,68 @@ public class DrawingView extends View {
         sparkFxPaint.setAlpha(255);
     }
 
+    private void drawFireworkParticles(Canvas canvas, float dt) {
+        sparkFxPaint.setStyle(Paint.Style.FILL);
+        for (int i = fireworkParticles.size() - 1; i >= 0; i--) {
+            FireworkParticle p = fireworkParticles.get(i);
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+                fireworkParticles.remove(i);
+                continue;
+            }
+            float drag = p.ring ? 1.8f : 2.6f;
+            p.vx *= (1f - drag * dt);
+            p.vy *= (1f - drag * dt);
+            p.vy += (p.ring ? 40f : 150f) * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+
+            float t = p.life / p.maxLife;
+            float alpha = Math.max(0f, 1f - t * t);
+            float sz = p.size * (p.ring ? (1f - 0.35f * t) : (1f - 0.65f * t));
+            sparkFxPaint.setColor(p.color);
+            sparkFxPaint.setAlpha((int) (alpha * 255));
+            if (p.ring) {
+                canvas.drawCircle(p.x, p.y, Math.max(1.5f, sz), sparkFxPaint);
+            } else {
+                StickerRenderer.buildStarPath(tempStar, p.x, p.y, Math.max(2f, sz * 1.4f),
+                        Math.max(1f, sz * 0.52f), 4);
+                canvas.drawPath(tempStar, sparkFxPaint);
+            }
+        }
+        sparkFxPaint.setAlpha(255);
+    }
+
+    private void handleColorByNumberTap(float x, float y) {
+        int ix = (int) x;
+        int iy = (int) y;
+        // Iterate in reverse so smaller inner regions (windows, spots, gems) win over outer body
+        for (int i = cbnRegions.size() - 1; i >= 0; i--) {
+            ColorByNumberPages.PaintRegion r = cbnRegions.get(i);
+            if (r.hitRegion.contains(ix, iy)) {
+                if (r.filledColor == brushColor) {
+                    if (soundEffects != null) soundEffects.playPop();
+                    return;
+                }
+                pushCbnUndoSnapshot();
+                r.filledColor = brushColor;
+                int matched = countCbnMatched();
+                int total = cbnRegions.size();
+                boolean completedNow = false;
+                if (matched == total && total > 0 && !cbnCelebrated) {
+                    cbnCelebrated = true;
+                    completedNow = true;
+                } else if (soundEffects != null) {
+                    if (r.isCorrect()) soundEffects.playSparkle();
+                    else soundEffects.playPop();
+                }
+                if (cbnListener != null) cbnListener.onProgress(matched, total, completedNow);
+                invalidate();
+                return;
+            }
+        }
+    }
+
     private void checkScratchProgress(boolean force) {
         if (mode != Mode.SCRATCH_OFF || drawBitmap == null || scratchListener == null) return;
         long now = System.currentTimeMillis();
@@ -749,6 +945,16 @@ public class DrawingView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (mode == Mode.COLOR_BY_NUMBER) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+                handleColorByNumberTap(event.getX(), event.getY());
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP
+                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                getParent().requestDisallowInterceptTouchEvent(false);
+            }
+            return true;
+        }
         if (drawCanvas == null) return false;
         float x = event.getX();
         float y = event.getY();
@@ -774,6 +980,22 @@ public class DrawingView extends View {
                 isDrawing = true;
                 lastX = x;
                 lastY = y;
+                lastRollerX = x;
+                lastRollerY = y;
+                if (tool == Tool.ROLLER && mode != Mode.SCRATCH_OFF) {
+                    stampRollerWithSymmetry(x, y, 0f);
+                    if (soundEffects != null) soundEffects.playStamp();
+                    checkTraceHit(x, y);
+                    invalidate();
+                    return true;
+                }
+                if (tool == Tool.FIREWORKS && mode != Mode.SCRATCH_OFF) {
+                    launchFireworksWithSymmetry(x, y);
+                    lastFireworkStampMs = System.currentTimeMillis();
+                    checkTraceHit(x, y);
+                    invalidate();
+                    return true;
+                }
                 activePath.reset();
                 activePath.moveTo(x, y);
                 drawStrokeSegment(lastX, lastY, x + 0.1f, y + 0.1f);
@@ -784,6 +1006,27 @@ public class DrawingView extends View {
 
             case MotionEvent.ACTION_MOVE:
                 if (!isDrawing) return true;
+                if (tool == Tool.ROLLER && mode != Mode.SCRATCH_OFF) {
+                    stampRollerAlongSegment(x, y);
+                    checkTraceHit(x, y);
+                    lastX = x;
+                    lastY = y;
+                    invalidate();
+                    return true;
+                }
+                if (tool == Tool.FIREWORKS && mode != Mode.SCRATCH_OFF) {
+                    long now = System.currentTimeMillis();
+                    float dist = (float) Math.hypot(x - lastX, y - lastY);
+                    if (now - lastFireworkStampMs >= 115L || dist >= 72f) {
+                        launchFireworksWithSymmetry(x, y);
+                        lastFireworkStampMs = now;
+                        lastX = x;
+                        lastY = y;
+                    }
+                    checkTraceHit(x, y);
+                    invalidate();
+                    return true;
+                }
                 int history = event.getHistorySize();
                 for (int i = 0; i < history; i++) {
                     float hx = event.getHistoricalX(i);
@@ -839,6 +1082,262 @@ public class DrawingView extends View {
         if (symmetry == Symmetry.KALEIDOSCOPE) {
             StickerRenderer.drawSticker(drawCanvas, selectedSticker, x, h - y, radius, 0);
             StickerRenderer.drawSticker(drawCanvas, selectedSticker, w - x, h - y, radius, 0);
+        }
+    }
+
+    private void stampRollerAlongSegment(float x, float y) {
+        float spacing = Math.max(28f, brushSizePx * 1.45f);
+        float dx = x - lastRollerX;
+        float dy = y - lastRollerY;
+        float dist = (float) Math.hypot(dx, dy);
+        if (dist < spacing) return;
+
+        float angleDeg = (float) Math.toDegrees(Math.atan2(dy, dx));
+        int steps = (int) (dist / spacing);
+        float ux = dx / dist;
+        float uy = dy / dist;
+        for (int i = 1; i <= steps; i++) {
+            float sx = lastRollerX + ux * spacing * i;
+            float sy = lastRollerY + uy * spacing * i;
+            stampRollerWithSymmetry(sx, sy, angleDeg);
+        }
+        lastRollerX += ux * spacing * steps;
+        lastRollerY += uy * spacing * steps;
+        long now = System.currentTimeMillis();
+        if (soundEffects != null && now - lastSparkleSoundMs > 220L) {
+            lastSparkleSoundMs = now;
+            soundEffects.playPop();
+        }
+    }
+
+    private void stampRollerWithSymmetry(float x, float y, float angleDeg) {
+        float w = getWidth();
+        float h = getHeight();
+        float r = Math.max(12f, brushSizePx * 0.72f);
+        rainbowHue = (rainbowHue + 18f) % 360f;
+        int tint = (rollerPattern == 6) ? Color.HSVToColor(new float[]{rainbowHue, 0.90f, 1.0f}) : brushColor;
+        int rad = radialCount();
+        if (rad > 0) {
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float dx = x - cx;
+            float dy = y - cy;
+            double[] cos = radialCos();
+            double[] sin = radialSin();
+            float stepAngle = 360f / rad;
+            for (int k = 0; k < rad; k++) {
+                float rx = (float) (cx + dx * cos[k] - dy * sin[k]);
+                float ry = (float) (cy + dx * sin[k] + dy * cos[k]);
+                drawRollerIcon(drawCanvas, rollerPattern, rx, ry, r * 0.92f, tint, angleDeg + k * stepAngle);
+            }
+            return;
+        }
+        drawRollerIcon(drawCanvas, rollerPattern, x, y, r, tint, angleDeg);
+        if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
+            drawRollerIcon(drawCanvas, rollerPattern, w - x, y, r, tint, 180f - angleDeg);
+        }
+        if (symmetry == Symmetry.KALEIDOSCOPE) {
+            drawRollerIcon(drawCanvas, rollerPattern, x, h - y, r, tint, -angleDeg);
+            drawRollerIcon(drawCanvas, rollerPattern, w - x, h - y, r, tint, 180f + angleDeg);
+        }
+    }
+
+    public static void drawRollerIcon(Canvas canvas, int pattern, float cx, float cy,
+                                      float r, int color, float angleDeg) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        p.setStyle(Paint.Style.FILL);
+        Path path = new Path();
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.rotate(angleDeg * 0.35f);
+
+        switch (pattern % ROLLER_COUNT) {
+            case 0: // Stars
+                StickerRenderer.buildStarPath(path, 0, 0, r * 1.1f, r * 0.48f, 5);
+                canvas.drawPath(path, p);
+                break;
+            case 1: // Hearts
+                path.moveTo(0, r * 0.85f);
+                path.cubicTo(-r * 1.15f, r * 0.25f, -r * 0.95f, -r * 0.85f, 0, -r * 0.28f);
+                path.cubicTo(r * 0.95f, -r * 0.85f, r * 1.15f, r * 0.25f, 0, r * 0.85f);
+                path.close();
+                canvas.drawPath(path, p);
+                break;
+            case 2: // Flowers
+                for (int i = 0; i < 5; i++) {
+                    double a = i * (Math.PI * 2.0 / 5.0);
+                    canvas.drawCircle((float) Math.cos(a) * r * 0.56f,
+                            (float) Math.sin(a) * r * 0.56f, r * 0.42f, p);
+                }
+                p.setColor(0xFFFFE03D);
+                canvas.drawCircle(0, 0, r * 0.36f, p);
+                break;
+            case 3: // Paws
+                canvas.drawOval(new RectF(-r * 0.58f, -r * 0.08f, r * 0.58f, r * 0.80f), p);
+                canvas.drawCircle(-r * 0.55f, -r * 0.28f, r * 0.26f, p);
+                canvas.drawCircle(-r * 0.18f, -r * 0.58f, r * 0.26f, p);
+                canvas.drawCircle(r * 0.18f, -r * 0.58f, r * 0.26f, p);
+                canvas.drawCircle(r * 0.55f, -r * 0.28f, r * 0.26f, p);
+                break;
+            case 4: // Bubbles
+                p.setAlpha(155);
+                canvas.drawCircle(0, 0, r * 0.92f, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(2.5f, r * 0.16f));
+                p.setAlpha(240);
+                canvas.drawCircle(0, 0, r * 0.92f, p);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.WHITE);
+                p.setAlpha(220);
+                canvas.drawCircle(-r * 0.32f, -r * 0.32f, r * 0.26f, p);
+                break;
+            case 5: // Diamonds
+                path.moveTo(0, -r * 1.05f);
+                path.lineTo(r * 0.78f, 0);
+                path.lineTo(0, r * 1.05f);
+                path.lineTo(-r * 0.78f, 0);
+                path.close();
+                canvas.drawPath(path, p);
+                p.setColor(0x99FFFFFF);
+                path.reset();
+                path.moveTo(0, -r * 0.52f);
+                path.lineTo(r * 0.32f, 0);
+                path.lineTo(0, r * 0.22f);
+                path.lineTo(-r * 0.32f, 0);
+                path.close();
+                canvas.drawPath(path, p);
+                break;
+            case 6: { // Rainbows
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                float sw = Math.max(2.5f, r * 0.24f);
+                p.setStrokeWidth(sw);
+                int[] rb = {0xFFFF3B6B, 0xFFFFC93C, 0xFF1EC6B6, 0xFF8B5CF6};
+                for (int i = 0; i < rb.length; i++) {
+                    float rr = r * 0.95f - i * (sw * 0.88f);
+                    if (rr <= 2f) break;
+                    p.setColor(rb[i]);
+                    canvas.drawArc(new RectF(-rr, -rr * 0.7f, rr, rr * 1.3f), 180, 180, false, p);
+                }
+                break;
+            }
+            default: // Leaves
+                path.moveTo(-r * 0.85f, r * 0.40f);
+                path.quadTo(-r * 0.10f, -r * 0.95f, r * 0.95f, -r * 0.45f);
+                path.quadTo(r * 0.15f, r * 0.92f, -r * 0.85f, r * 0.40f);
+                path.close();
+                canvas.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(2f, r * 0.12f));
+                p.setColor(0xBBFFFFFF);
+                canvas.drawLine(-r * 0.65f, r * 0.28f, r * 0.70f, -r * 0.30f, p);
+                break;
+        }
+        canvas.restore();
+    }
+
+    private void launchFireworksWithSymmetry(float x, float y) {
+        float w = getWidth();
+        float h = getHeight();
+        rainbowHue = (rainbowHue + 34f) % 360f;
+        int c1 = Color.HSVToColor(new float[]{rainbowHue, 0.92f, 1.0f});
+        int c2 = Color.HSVToColor(new float[]{(rainbowHue + 52f) % 360f, 0.88f, 1.0f});
+        int rad = radialCount();
+        if (rad > 0) {
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float dx = x - cx;
+            float dy = y - cy;
+            double[] cos = radialCos();
+            double[] sin = radialSin();
+            for (int k = 0; k < rad; k++) {
+                float rx = (float) (cx + dx * cos[k] - dy * sin[k]);
+                float ry = (float) (cy + dx * sin[k] + dy * cos[k]);
+                drawFireworkStamp(rx, ry, c1, c2, 0.72f);
+                if (k % 2 == 0) spawnFireworkBurst(rx, ry, c1, c2, 10);
+            }
+        } else {
+            drawFireworkStamp(x, y, c1, c2, 1.0f);
+            spawnFireworkBurst(x, y, c1, c2, 22);
+            if (symmetry == Symmetry.MIRROR_X || symmetry == Symmetry.KALEIDOSCOPE) {
+                drawFireworkStamp(w - x, y, c2, c1, 0.95f);
+                spawnFireworkBurst(w - x, y, c2, c1, 14);
+            }
+            if (symmetry == Symmetry.KALEIDOSCOPE) {
+                drawFireworkStamp(x, h - y, c2, c1, 0.92f);
+                drawFireworkStamp(w - x, h - y, c1, c2, 0.92f);
+                spawnFireworkBurst(x, h - y, c2, c1, 8);
+                spawnFireworkBurst(w - x, h - y, c1, c2, 8);
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (soundEffects != null && now - lastSparkleSoundMs > 180L) {
+            lastSparkleSoundMs = now;
+            soundEffects.playSparkle();
+        }
+    }
+
+    private void drawFireworkStamp(float cx, float cy, int c1, int c2, float scale) {
+        float outerR = Math.max(26f, brushSizePx * 2.15f) * scale;
+        float innerR = outerR * 0.48f;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStrokeCap(Paint.Cap.ROUND);
+
+        // Outer glowing rays
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(3f, brushSizePx * 0.22f) * scale);
+        p.setMaskFilter(new BlurMaskFilter(Math.max(4f, brushSizePx * 0.30f), BlurMaskFilter.Blur.NORMAL));
+        int rays = 12;
+        for (int i = 0; i < rays; i++) {
+            double a = i * (Math.PI * 2.0 / rays) + random.nextDouble() * 0.14;
+            float rStart = outerR * 0.22f;
+            float rEnd = outerR * (0.76f + random.nextFloat() * 0.28f);
+            p.setColor(i % 2 == 0 ? c1 : c2);
+            drawCanvas.drawLine(
+                    cx + (float) Math.cos(a) * rStart, cy + (float) Math.sin(a) * rStart,
+                    cx + (float) Math.cos(a) * rEnd, cy + (float) Math.sin(a) * rEnd, p);
+        }
+        p.setMaskFilter(null);
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < rays; i++) {
+            double a = i * (Math.PI * 2.0 / rays);
+            float dotR = outerR * (i % 2 == 0 ? 0.94f : 0.68f);
+            p.setColor(i % 2 == 0 ? c2 : Color.WHITE);
+            if (!isDarkBackground() && p.getColor() == Color.WHITE) p.setColor(c1);
+            drawCanvas.drawCircle(cx + (float) Math.cos(a) * dotR,
+                    cy + (float) Math.sin(a) * dotR, Math.max(3f, outerR * 0.085f), p);
+        }
+        // Bright inner star core
+        p.setColor(isDarkBackground() ? Color.WHITE : c1);
+        StickerRenderer.buildStarPath(tempStar, cx, cy, innerR * 0.68f, innerR * 0.26f, 4);
+        drawCanvas.drawPath(tempStar, p);
+    }
+
+    private void spawnFireworkBurst(float cx, float cy, int c1, int c2, int count) {
+        int[] palette = {c1, c2, 0xFFFFE03D, 0xFFFFFFFF, brushColor};
+        for (int i = 0; i < count; i++) {
+            if (fireworkParticles.size() >= MAX_FIREWORKS) {
+                fireworkParticles.remove(0);
+            }
+            FireworkParticle p = new FireworkParticle();
+            double a = (i * Math.PI * 2.0 / count) + (random.nextDouble() - 0.5) * 0.25;
+            boolean isRing = (i % 2 == 0);
+            float speed = isRing
+                    ? (130f + random.nextFloat() * 140f)
+                    : (75f + random.nextFloat() * 210f);
+            p.x = cx;
+            p.y = cy;
+            p.vx = (float) Math.cos(a) * speed;
+            p.vy = (float) Math.sin(a) * speed;
+            p.size = isRing ? (5f + random.nextFloat() * 5f) : (7f + random.nextFloat() * 8f);
+            p.life = 0f;
+            p.maxLife = isRing ? (0.48f + random.nextFloat() * 0.22f) : (0.55f + random.nextFloat() * 0.35f);
+            p.ring = isRing;
+            int col = palette[random.nextInt(palette.length)];
+            if (!isDarkBackground() && col == Color.WHITE) col = c2;
+            p.color = col;
+            fireworkParticles.add(p);
         }
     }
 
